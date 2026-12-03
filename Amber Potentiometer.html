@@ -625,16 +625,17 @@
           id: 1,
           shortName: "Amber Caverns",
           badge: "Level 1/5 • Amber Caverns",
-          goal: "⚡ Split the voltage (2.00V / 3.00V) — hold in the green band for 2.0s!",
+          goal: "⚡ Track the slowly drifting green band — make micro-adjustments for 2.0s!",
           holdRequired: 2.0,
-          holdDecay: 1.5,
-          bandHalfWidth: 0.046,
+          holdDecay: 0.9,
+          bandHalfWidth: 0.048,
           startPos: 0.50,
-          targetStart: 0.40,
-          driftAmpA: 0,
-          driftAmpB: 0,
-          driftSpeedA: 0,
-          driftSpeedB: 0,
+          targetStart: 0.42,
+          driftCenter: 0.46,
+          driftAmpA: 0.14,
+          driftAmpB: 0.04,
+          driftSpeedA: 0.28,
+          driftSpeedB: 0.19,
           hasResin: false,
           maxDrips: 0,
           dripInterval: 99,
@@ -1496,8 +1497,9 @@
         if (cfg.driftAmpA > 0) {
           state.driftPhaseA += dt * (cfg.driftSpeedA + 0.14 * (va / 5));
           state.driftPhaseB += dt * (cfg.driftSpeedB + 0.14 * (vb / 5));
+          const baseCenter = cfg.driftCenter !== undefined ? cfg.driftCenter : 0.50;
           const desired = clamp(
-            0.50
+            baseCenter
               + cfg.driftAmpA * Math.sin(state.driftPhaseA)
               + cfg.driftAmpB * Math.sin(state.driftPhaseB * 1.42),
             0.15,
