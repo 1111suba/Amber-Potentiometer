@@ -46,15 +46,15 @@
     }
 
     body.theme-level-2 {
-      background:
+      background: var(--l2-page-bg,
         radial-gradient(circle at 22% 20%, rgba(249, 115, 22, 0.28), transparent 46%),
         radial-gradient(circle at 80% 78%, rgba(185, 28, 28, 0.36), transparent 52%),
-        linear-gradient(180deg, #1b0406 0%, #450a0a 55%, #2a0808 100%);
+        linear-gradient(180deg, #1b0406 0%, #450a0a 55%, #2a0808 100%));
     }
 
     body.theme-level-2 .canvas-frame {
-      border-color: rgba(249, 115, 22, 0.62);
-      box-shadow: var(--shadow), 0 0 42px rgba(249, 115, 22, 0.32), inset 0 0 48px rgba(220, 38, 38, 0.2);
+      border-color: var(--l2-frame-border, rgba(249, 115, 22, 0.62));
+      box-shadow: var(--l2-frame-shadow, var(--shadow), 0 0 42px rgba(249, 115, 22, 0.32), inset 0 0 48px rgba(220, 38, 38, 0.2));
     }
 
     body.theme-level-3 {
@@ -633,14 +633,43 @@
         wiperH: 48
       };
 
-      // Level 2 color theme array (deep red & vibrant orange tones)
-      const LEVEL_2_PALETTE = [
-        "#240608", // Deep Crimson Void
-        "#5c1111", // Deep Red
-        "#991b1b", // Rich Red
-        "#f97316", // Vibrant Orange
-        "#fb923c"  // Bright Orange Glow
-      ];
+      // Responsive Level 2 color theme object with red-orange gradients
+      const LEVEL_2_THEME = {
+        id: 2,
+        name: "Crimson & Solar Orange",
+        palette: [
+          "#240608", // Deep Crimson Void
+          "#5c1111", // Deep Red
+          "#991b1b", // Rich Red
+          "#f97316", // Vibrant Orange
+          "#fb923c"  // Bright Orange Glow
+        ],
+        gradients: {
+          pageBackground:
+            "radial-gradient(circle at 22% 20%, rgba(249, 115, 22, 0.30), transparent 46%), " +
+            "radial-gradient(circle at 80% 78%, rgba(185, 28, 28, 0.38), transparent 52%), " +
+            "linear-gradient(180deg, #1b0406 0%, #450a0a 55%, #2a0808 100%)",
+          frameBorder: "rgba(249, 115, 22, 0.64)",
+          frameShadow:
+            "0 20px 55px rgba(0, 0, 0, 0.65), 0 0 44px rgba(249, 115, 22, 0.34), inset 0 0 48px rgba(220, 38, 38, 0.22)",
+          canvasStops: ["#240608", "#5c1111", "#991b1b"],
+          radialGlowStops: ["rgba(249, 115, 22, 0.22)", "rgba(185, 28, 28, 0.14)", "rgba(36, 6, 8, 0)"],
+          beamEven: "rgba(249, 115, 22, 0.16)",
+          beamOdd: "rgba(251, 146, 60, 0.12)",
+          beamMid: "rgba(153, 27, 27, 0.10)",
+          beamEnd: "rgba(36, 6, 8, 0)"
+        },
+        apply(active) {
+          const rootStyle = document.documentElement.style;
+          if (active) {
+            rootStyle.setProperty("--l2-page-bg", this.gradients.pageBackground);
+            rootStyle.setProperty("--l2-frame-border", this.gradients.frameBorder);
+            rootStyle.setProperty("--l2-frame-shadow", this.gradients.frameShadow);
+          }
+          document.body.classList.toggle("theme-level-2", Boolean(active));
+        }
+      };
+      const LEVEL_2_PALETTE = LEVEL_2_THEME.palette;
 
       const LEVEL_CONFIGS = {
         1: {
@@ -1191,7 +1220,7 @@
 
         levelBadgeEl.textContent = cfg.badge;
         goalLineEl.textContent = cfg.goal;
-        document.body.classList.toggle("theme-level-2", levelNum === 2);
+        LEVEL_2_THEME.apply(levelNum === 2);
         document.body.classList.toggle("theme-level-3", levelNum === 3);
         document.body.classList.toggle("theme-level-4", levelNum === 4);
         document.body.classList.toggle("theme-level-5", levelNum === 5);
@@ -1207,7 +1236,8 @@
         state.targetCenter = 0.5;
         levelBadgeEl.textContent = "G1195 • 5 Levels";
         goalLineEl.textContent = LEVEL_CONFIGS[1].goal;
-        document.body.classList.remove("theme-level-2", "theme-level-3", "theme-level-4", "theme-level-5");
+        LEVEL_2_THEME.apply(false);
+        document.body.classList.remove("theme-level-3", "theme-level-4", "theme-level-5");
         touchControlsEl.style.display = "none";
 
         const levelButtonsHtml = [1, 2, 3, 4, 5].map((num) => {
@@ -1952,9 +1982,10 @@
 
         const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
         if (isLevel2RedOrange) {
-          bgGrad.addColorStop(0, LEVEL_2_PALETTE[0]);
-          bgGrad.addColorStop(0.55, LEVEL_2_PALETTE[1]);
-          bgGrad.addColorStop(1, LEVEL_2_PALETTE[2]);
+          const [s0, s1, s2] = LEVEL_2_THEME.gradients.canvasStops;
+          bgGrad.addColorStop(0, s0);
+          bgGrad.addColorStop(0.55, s1);
+          bgGrad.addColorStop(1, s2);
         } else if (isVioletEmerald) {
           bgGrad.addColorStop(0, "#15072a");
           bgGrad.addColorStop(0.5, "#280f4c");
@@ -1975,6 +2006,24 @@
         }
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        // Responsive red-orange ambient glow in Level 2
+        if (isLevel2RedOrange) {
+          const [r0, r1, r2] = LEVEL_2_THEME.gradients.radialGlowStops;
+          const l2Glow = ctx.createRadialGradient(
+            LOGICAL_W * 0.5,
+            LOGICAL_H * 0.65,
+            30,
+            LOGICAL_W * 0.5,
+            LOGICAL_H * 0.6,
+            LOGICAL_W * 0.52
+          );
+          l2Glow.addColorStop(0, r0);
+          l2Glow.addColorStop(0.55, r1);
+          l2Glow.addColorStop(1, r2);
+          ctx.fillStyle = l2Glow;
+          ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        }
 
         // Zero-gravity containment field rings (Level 5)
         if (isZeroG) {
@@ -2016,9 +2065,10 @@
           const xBase = 210 + i * 265;
           const beam = ctx.createLinearGradient(xBase - 40, 0, xBase + 70, LOGICAL_H);
           if (isLevel2RedOrange) {
-            beam.addColorStop(0, i % 2 === 0 ? "rgba(249, 115, 22, 0.16)" : "rgba(251, 146, 60, 0.12)");
-            beam.addColorStop(0.55, "rgba(153, 27, 27, 0.10)");
-            beam.addColorStop(1, "rgba(36, 6, 8, 0)");
+            const g = LEVEL_2_THEME.gradients;
+            beam.addColorStop(0, i % 2 === 0 ? g.beamEven : g.beamOdd);
+            beam.addColorStop(0.55, g.beamMid);
+            beam.addColorStop(1, g.beamEnd);
           } else if (isVioletEmerald) {
             beam.addColorStop(0, i % 2 === 0 ? "rgba(52, 211, 153, 0.14)" : "rgba(167, 139, 250, 0.12)");
             beam.addColorStop(0.55, "rgba(16, 185, 129, 0.06)");
