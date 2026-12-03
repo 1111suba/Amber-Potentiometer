@@ -853,14 +853,14 @@
           driftSpeedA: 0.66,
           driftSpeedB: 0.48,
           hasResin: true,
-          maxDrips: 4,
-          initialDripDelay: 0.65,
-          dripInterval: 0.92,
-          resinSpawnRate: 1.45,
-          dripSwell: 0.54,
-          dripStartSpeed: 410,
-          dripAccel: 880,
-          dripMaxSpeed: 840,
+          maxDrips: 5,
+          initialDripDelay: 0.60,
+          dripInterval: 0.78,
+          resinSpawnRate: 1.55,
+          dripSwell: 0.45,
+          dripStartSpeed: 540,
+          dripAccel: 1180,
+          dripMaxSpeed: 960,
           hasSurges: true,
           surgePeriod: 8.2,
           hasBonusDrops: true,
@@ -885,13 +885,15 @@
           driftSpeedA: 0.76,
           driftSpeedB: 0.56,
           hasResin: true,
-          maxDrips: 3,
-          dripInterval: 1.24,
-          dripSwell: 0.54,
+          maxDrips: 6,
+          initialDripDelay: 0.55,
+          dripInterval: 0.66,
+          resinSpawnRate: 1.65,
+          dripSwell: 0.42,
           antiGravityThrust: 1.55,
-          dripStartSpeed: 620,
-          dripAccel: 1450,
-          dripMaxSpeed: 1080,
+          dripStartSpeed: 680,
+          dripAccel: 1580,
+          dripMaxSpeed: 1160,
           hasSurges: true,
           surgePeriod: 6.8,
           hasBonusDrops: true,
@@ -1240,16 +1242,16 @@
       }
       window.setGravity = (v) => setGravity(v, true);
 
-      function updateLevel4InitializationScript(spawnRate = 1.45) {
-        const rate = clamp(Number(spawnRate) || 1.45, 0.5, 3.0);
+      function updateLevel4InitializationScript(spawnRate = 1.55) {
+        const rate = clamp(Number(spawnRate) || 1.55, 0.5, 3.0);
         LEVEL_CONFIGS[4].resinSpawnRate = rate;
-        LEVEL_CONFIGS[4].maxDrips = 4;
-        LEVEL_CONFIGS[4].dripInterval = 0.92;
-        LEVEL_CONFIGS[4].dripStartSpeed = 410;
-        LEVEL_CONFIGS[4].dripAccel = 880;
-        LEVEL_CONFIGS[4].dripMaxSpeed = 840;
+        LEVEL_CONFIGS[4].maxDrips = 5;
+        LEVEL_CONFIGS[4].dripInterval = 0.78;
+        LEVEL_CONFIGS[4].dripStartSpeed = 540;
+        LEVEL_CONFIGS[4].dripAccel = 1180;
+        LEVEL_CONFIGS[4].dripMaxSpeed = 960;
         state.resinSpawnRate = rate;
-        state.dripSpawnTimer = 0.65;
+        state.dripSpawnTimer = 0.60;
         return rate;
       }
       window.updateLevel4InitializationScript = updateLevel4InitializationScript;
@@ -1519,19 +1521,26 @@
       function spawnResinDrip(cfg) {
         if (state.drips.length >= cfg.maxDrips) return;
 
-        let normX = Math.random();
-        if (Math.random() < 0.56) {
-          const anchor = Math.random() < 0.65 ? state.wiperPos : state.targetCenter;
-          normX = clamp(anchor + (Math.random() - 0.5) * 0.24, 0.04, 0.96);
-        } else {
-          normX = 0.05 + Math.random() * 0.90;
-        }
+        const minGap = cfg.maxDrips >= 6 ? 68 : cfg.maxDrips >= 4 ? 76 : 96;
+        let candX = null;
 
-        const candX = TRACK.x + normX * TRACK.w;
-        const minGap = cfg.maxDrips >= 4 ? 80 : 96;
-        for (const d of state.drips) {
-          if (Math.abs(d.x - candX) < minGap) return;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          let normX = Math.random();
+          if (attempt < 2 && Math.random() < 0.56) {
+            const anchor = Math.random() < 0.65 ? state.wiperPos : state.targetCenter;
+            normX = clamp(anchor + (Math.random() - 0.5) * 0.24, 0.04, 0.96);
+          } else {
+            normX = 0.04 + Math.random() * 0.92;
+          }
+
+          const tryX = TRACK.x + normX * TRACK.w;
+          const overlaps = state.drips.some((d) => Math.abs(d.x - tryX) < minGap);
+          if (!overlaps) {
+            candX = tryX;
+            break;
+          }
         }
+        if (candX === null) return;
 
         state.drips.push({
           x: candX,
@@ -1776,8 +1785,8 @@
           if (state.dripSpawnTimer <= 0) {
             spawnResinDrip(cfg);
             const progressRatio = state.holdProgress / cfg.holdRequired;
-            const effectiveInterval = (cfg.dripInterval - progressRatio * 0.32) / Math.max(0.25, state.resinSpawnRate);
-            state.dripSpawnTimer = Math.max(0.48, effectiveInterval) + Math.random() * 0.24;
+            const effectiveInterval = (cfg.dripInterval - progressRatio * 0.26) / Math.max(0.25, state.resinSpawnRate);
+            state.dripSpawnTimer = Math.max(0.32, effectiveInterval) + Math.random() * 0.18;
           }
 
           const wx = TRACK.x + state.wiperPos * TRACK.w;
