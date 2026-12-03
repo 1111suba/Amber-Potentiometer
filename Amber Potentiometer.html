@@ -745,10 +745,10 @@
           initialDripDelay: 0.65,
           dripInterval: 0.92,
           resinSpawnRate: 1.45,
-          dripSwell: 0.56,
-          dripStartSpeed: 275,
-          dripAccel: 580,
-          dripMaxSpeed: 620,
+          dripSwell: 0.54,
+          dripStartSpeed: 410,
+          dripAccel: 880,
+          dripMaxSpeed: 840,
           hasSurges: true,
           surgePeriod: 8.2,
           hasBonusDrops: true,
@@ -1131,6 +1131,9 @@
         LEVEL_CONFIGS[4].resinSpawnRate = rate;
         LEVEL_CONFIGS[4].maxDrips = 4;
         LEVEL_CONFIGS[4].dripInterval = 0.92;
+        LEVEL_CONFIGS[4].dripStartSpeed = 410;
+        LEVEL_CONFIGS[4].dripAccel = 880;
+        LEVEL_CONFIGS[4].dripMaxSpeed = 840;
         state.resinSpawnRate = rate;
         state.dripSpawnTimer = 0.65;
         return rate;
@@ -2662,13 +2665,34 @@
           ctx.fillStyle = beamGrad;
           ctx.fillRect(d.x - 10, d.y, 20, Math.max(0, TRACK.y - d.y));
 
-          let scale = 1;
+          let scaleX = 1;
+          let scaleY = 1;
           if (d.state === "forming") {
-            scale = 0.35 + 0.65 * (d.swellTimer / d.swellDuration);
+            const swell = 0.35 + 0.65 * (d.swellTimer / d.swellDuration);
+            scaleX = swell;
+            scaleY = swell;
+          } else if (d.state === "falling") {
+            // Velocity-scaled vertical stretch & speed streak trail
+            const speedNorm = clamp((d.vy - 180) / 700, 0, 1);
+            scaleX = 1 - speedNorm * 0.12;
+            scaleY = 1 + speedNorm * (state.level === 4 ? 0.36 : 0.24);
+            if (speedNorm > 0.08) {
+              const trailLen = 16 + speedNorm * (state.level === 4 ? 48 : 30);
+              const trailGrad = ctx.createLinearGradient(d.x, d.y - trailLen, d.x, d.y);
+              trailGrad.addColorStop(0, "rgba(251, 146, 60, 0)");
+              trailGrad.addColorStop(1, threatensWiper ? "rgba(239, 68, 68, 0.68)" : "rgba(249, 115, 22, 0.58)");
+              ctx.strokeStyle = trailGrad;
+              ctx.lineWidth = d.radius * 0.72;
+              ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(d.x, d.y - trailLen);
+              ctx.lineTo(d.x, d.y);
+              ctx.stroke();
+            }
           }
 
           ctx.translate(d.x, d.y);
-          ctx.scale(scale, scale);
+          ctx.scale(scaleX, scaleY);
 
           ctx.shadowColor = threatensWiper ? "#ef4444" : "#f97316";
           ctx.shadowBlur = threatensWiper ? 18 : 12;
