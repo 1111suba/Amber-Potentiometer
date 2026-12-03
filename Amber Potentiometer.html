@@ -42,6 +42,19 @@
         linear-gradient(180deg, var(--bg-void) 0%, var(--bg-cavern) 55%, #0d0602 100%);
       color: var(--cream);
       font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: background 0.45s ease;
+    }
+
+    body.theme-level-3 {
+      background:
+        radial-gradient(circle at 22% 18%, rgba(16, 185, 129, 0.26), transparent 46%),
+        radial-gradient(circle at 80% 78%, rgba(139, 92, 246, 0.34), transparent 52%),
+        linear-gradient(180deg, #120624 0%, #240c45 55%, #0a0417 100%);
+    }
+
+    body.theme-level-3 .canvas-frame {
+      border-color: rgba(52, 211, 153, 0.55);
+      box-shadow: var(--shadow), 0 0 42px rgba(139, 92, 246, 0.35), inset 0 0 48px rgba(16, 185, 129, 0.18);
     }
 
     .app-shell {
@@ -1034,6 +1047,7 @@
 
         levelBadgeEl.textContent = cfg.badge;
         goalLineEl.textContent = cfg.goal;
+        document.body.classList.toggle("theme-level-3", levelNum === 3);
         touchControlsEl.style.display = "flex";
         screenOverlayEl.classList.add("hidden");
         updateHud();
@@ -1046,6 +1060,7 @@
         state.targetCenter = 0.5;
         levelBadgeEl.textContent = "G1195 • 5 Levels";
         goalLineEl.textContent = LEVEL_CONFIGS[1].goal;
+        document.body.classList.remove("theme-level-3");
         touchControlsEl.style.display = "none";
 
         const levelButtonsHtml = [1, 2, 3, 4, 5].map((num) => {
@@ -1693,21 +1708,35 @@
       }
 
       function drawBackdrop() {
+        const isVioletEmerald = state.level === 3;
+
         const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-        bgGrad.addColorStop(0, "#1c0d04");
-        bgGrad.addColorStop(0.5, "#2b1407");
-        bgGrad.addColorStop(1, "#120702");
+        if (isVioletEmerald) {
+          bgGrad.addColorStop(0, "#15072a");
+          bgGrad.addColorStop(0.5, "#280f4c");
+          bgGrad.addColorStop(1, "#0d041a");
+        } else {
+          bgGrad.addColorStop(0, "#1c0d04");
+          bgGrad.addColorStop(0.5, "#2b1407");
+          bgGrad.addColorStop(1, "#120702");
+        }
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-        // Volumetric honey light shafts
+        // Volumetric light shafts (honey-amber for Levels 1,2,4,5; emerald-violet glow for Level 3)
         ctx.save();
         for (let i = 0; i < 3; i++) {
           const xBase = 210 + i * 265;
           const beam = ctx.createLinearGradient(xBase - 40, 0, xBase + 70, LOGICAL_H);
-          beam.addColorStop(0, "rgba(251, 191, 36, 0.08)");
-          beam.addColorStop(0.55, "rgba(217, 119, 6, 0.035)");
-          beam.addColorStop(1, "rgba(0, 0, 0, 0)");
+          if (isVioletEmerald) {
+            beam.addColorStop(0, i % 2 === 0 ? "rgba(52, 211, 153, 0.14)" : "rgba(167, 139, 250, 0.12)");
+            beam.addColorStop(0.55, "rgba(16, 185, 129, 0.06)");
+            beam.addColorStop(1, "rgba(0, 0, 0, 0)");
+          } else {
+            beam.addColorStop(0, "rgba(251, 191, 36, 0.08)");
+            beam.addColorStop(0.55, "rgba(217, 119, 6, 0.035)");
+            beam.addColorStop(1, "rgba(0, 0, 0, 0)");
+          }
           ctx.fillStyle = beam;
           ctx.beginPath();
           ctx.moveTo(xBase - 55, 0);
@@ -1719,7 +1748,7 @@
         }
         ctx.restore();
 
-        // Fossilized amber crystal veins on cavern sides with subtle fern inclusion
+        // Side crystal veins
         const crystals = [
           [[0, 140], [58, 195], [32, 325], [0, 360]],
           [[LOGICAL_W, 130], [LOGICAL_W - 62, 200], [LOGICAL_W - 28, 330], [LOGICAL_W, 380]]
@@ -1729,11 +1758,16 @@
           poly.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
           ctx.closePath();
           const cg = ctx.createLinearGradient(0, 130, 0, 380);
-          cg.addColorStop(0, "rgba(245, 158, 11, 0.24)");
-          cg.addColorStop(1, "rgba(120, 53, 15, 0.14)");
+          if (isVioletEmerald) {
+            cg.addColorStop(0, "rgba(139, 92, 246, 0.34)");
+            cg.addColorStop(1, "rgba(16, 185, 129, 0.24)");
+          } else {
+            cg.addColorStop(0, "rgba(245, 158, 11, 0.24)");
+            cg.addColorStop(1, "rgba(120, 53, 15, 0.14)");
+          }
           ctx.fillStyle = cg;
           ctx.fill();
-          ctx.strokeStyle = "rgba(251, 191, 36, 0.28)";
+          ctx.strokeStyle = isVioletEmerald ? "rgba(52, 211, 153, 0.45)" : "rgba(251, 191, 36, 0.28)";
           ctx.lineWidth = 1.5;
           ctx.stroke();
         });
@@ -1741,8 +1775,13 @@
         // Ceiling stalactites
         for (const st of stalactites) {
           const g = ctx.createLinearGradient(st.x, 0, st.x, st.h);
-          g.addColorStop(0, "#140903");
-          g.addColorStop(1, "#3b1c0a");
+          if (isVioletEmerald) {
+            g.addColorStop(0, "#120624");
+            g.addColorStop(1, "#3b1768");
+          } else {
+            g.addColorStop(0, "#140903");
+            g.addColorStop(1, "#3b1c0a");
+          }
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.moveTo(st.x - st.w * 0.5, 0);
@@ -1754,22 +1793,34 @@
 
           ctx.beginPath();
           ctx.arc(st.x, st.h - 2, 3.5, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(245, 158, 11, 0.35)";
+          ctx.fillStyle = isVioletEmerald ? "rgba(52, 211, 153, 0.45)" : "rgba(245, 158, 11, 0.35)";
           ctx.fill();
         }
 
         // Cavern floor rim
         const floorGrad = ctx.createLinearGradient(0, 445, 0, LOGICAL_H);
-        floorGrad.addColorStop(0, "rgba(46, 22, 8, 0.7)");
-        floorGrad.addColorStop(1, "#0b0401");
+        if (isVioletEmerald) {
+          floorGrad.addColorStop(0, "rgba(44, 18, 82, 0.78)");
+          floorGrad.addColorStop(1, "#070312");
+        } else {
+          floorGrad.addColorStop(0, "rgba(46, 22, 8, 0.7)");
+          floorGrad.addColorStop(1, "#0b0401");
+        }
         ctx.fillStyle = floorGrad;
         ctx.fillRect(0, 452, LOGICAL_W, LOGICAL_H - 452);
 
-        // Ambient floating amber pollen
-        for (const m of state.ambientMotes) {
+        // Ambient floating pollen / emerald-violet motes
+        for (let i = 0; i < state.ambientMotes.length; i++) {
+          const m = state.ambientMotes[i];
           ctx.beginPath();
           ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(253, 230, 138, ${m.alpha})`;
+          if (isVioletEmerald) {
+            ctx.fillStyle = i % 2 === 0
+              ? `rgba(110, 231, 183, ${m.alpha})`
+              : `rgba(196, 181, 253, ${m.alpha})`;
+          } else {
+            ctx.fillStyle = `rgba(253, 230, 138, ${m.alpha})`;
+          }
           ctx.fill();
         }
       }
