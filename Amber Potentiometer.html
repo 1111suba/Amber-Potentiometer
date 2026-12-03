@@ -704,8 +704,9 @@
         4: {
           id: 4,
           shortName: "Resonance Surges",
-          badge: "Level 4/5 • Resonance Surges",
-          goal: "⚡ Watch for gear surges flipping the green zone & dodge 🟠 resin drips!",
+          badge: "Level 4/5 • Magma Surges (1.35G)",
+          goal: "🌋 Watch for gear surges, heavy 1.35G 🟠 drips & catch ⏱️ +5s drops!",
+          gravity: 1.35,
           holdRequired: 6.5,
           holdDecay: 0.15,
           bandHalfWidth: 0.060,
@@ -733,8 +734,9 @@
         5: {
           id: 5,
           shortName: "Zero-G Finale",
-          badge: "Level 5/5 • Zero-G Resin Finale",
+          badge: "Level 5/5 • Zero-G Finale (0.72G)",
           goal: "🪐 Zero-G Finale: dodge 🟠 drips, catch ⏱️ +6s drops & track surges!",
+          gravity: 0.72,
           holdRequired: 7.5,
           holdDecay: 0.14,
           bandHalfWidth: 0.058,
@@ -888,6 +890,7 @@
         bestScore: 0,
         runScore: 0,
         stars: 0,
+        gravity: 1.0,
         loseReason: "time",
 
         // Potentiometer & Motors
@@ -1084,6 +1087,18 @@
         }
       }
 
+      function setGravity(value, announce = false) {
+        const num = Number(value);
+        if (!Number.isFinite(num)) return state.gravity;
+        state.gravity = clamp(num, 0.1, 3.0);
+        if (announce && state.mode === "playing") {
+          spawnPopup(480, 95, `🪐 Gravity: ${state.gravity.toFixed(2)}G`, "#fde68a");
+          updateHud();
+        }
+        return state.gravity;
+      }
+      window.setGravity = (v) => setGravity(v, true);
+
       /* =========================================================================
        * LEVEL START & SCREEN FLOW (5 LEVELS)
        * ========================================================================= */
@@ -1094,6 +1109,7 @@
         }
         state.mode = "playing";
         state.level = levelNum;
+        setGravity(cfg.gravity !== undefined ? cfg.gravity : 1.0, false);
         state.wiperPos = cfg.startPos;
         state.wiperVel = 0;
         state.targetCenter = cfg.targetStart;
@@ -1476,7 +1492,7 @@
 
         for (let i = state.particles.length - 1; i >= 0; i--) {
           const p = state.particles[i];
-          p.vy += p.gravity * dt;
+          p.vy += p.gravity * state.gravity * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.life -= dt;
@@ -1645,7 +1661,8 @@
               }
             } else if (d.state === "falling") {
               const prevY = d.y;
-              d.vy = Math.min(cfg.dripMaxSpeed, d.vy + (cfg.dripAccel || 380) * dt);
+              const gravScale = state.gravity;
+              d.vy = Math.min(cfg.dripMaxSpeed * Math.max(0.6, gravScale), d.vy + (cfg.dripAccel || 380) * gravScale * dt);
               d.y += d.vy * dt;
 
               // Swept collision matches the rounded droplet bulb center (d.y + 2) with zero tunneling
@@ -1713,7 +1730,7 @@
           for (let i = state.bonusDrops.length - 1; i >= 0; i--) {
             const b = state.bonusDrops[i];
             const prevY = b.y;
-            b.vy = Math.min(215, b.vy + 75 * dt);
+            b.vy = Math.min(215 * Math.max(0.6, state.gravity), b.vy + 75 * state.gravity * dt);
             b.y += b.vy * dt;
 
             if (sweptCircleIntersectsRect(b.x, prevY, b.y, b.radius + 3, wiperRectX, wiperRectY, TRACK.wiperW, TRACK.wiperH)) {
