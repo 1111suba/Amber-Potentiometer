@@ -1,0 +1,75 @@
+<!-- Acknowledged: will respond promptly to seniors/team leads for meetings, discussions and updates; deadlines are strictly followed. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G1195: Amber Potentiometer ⚡🟠</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Short one-line goal + instant controls -->
+    <header class="top-bar">
+      <div class="goal-group">
+        <span class="level-pill" id="levelBadge">G1195 • 5 Levels</span>
+        <div class="goal-text" id="goalLine">⚡ Split the power evenly — keep the wiper in the green zone</div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="btnMenu" type="button" title="Level Select">
+          <span>🧭</span><span class="btn-label">Levels</span>
+        </button>
+        <button class="icon-btn" id="btnMute" type="button" title="Toggle Sound (M)">
+          <span id="muteIcon">🔊</span><span class="btn-label">Sound</span>
+        </button>
+        <button class="icon-btn" id="btnRestart" type="button" title="Instant Restart (R)">
+          <span>🔁</span><span class="btn-label">Restart (R)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Single-screen 2D Canvas Arena -->
+    <main class="stage-container">
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Amber Potentiometer Puzzle Canvas"></canvas>
+
+        <!-- Emoji-rich live HUD -->
+        <div class="hud-strip" id="hudStrip" aria-live="polite">
+          <div class="hud-cluster">
+            <div class="hud-pill" id="hudVoltage">⚡ 2.50V / 2.50V</div>
+            <div class="hud-pill" id="hudGears">⚙️ Sync</div>
+            <div class="hud-pill" id="hudHold">✨ 0%</div>
+          </div>
+          <div class="hud-cluster">
+            <div class="hud-pill" id="hudResin">🟠 Safe</div>
+            <div class="hud-pill" id="hudLives">❤️❤️❤️</div>
+            <div class="hud-pill" id="hudTime">⏱️ 0.0s</div>
+            <div class="hud-pill" id="hudBest">🏆 Best: 0</div>
+          </div>
+        </div>
+
+        <!-- Gentle top text overlay when down to 1 life -->
+        <div class="low-life-overlay" id="lowLifeOverlay" role="status" aria-live="polite">
+          Last life — stay steady and watch the drips above
+        </div>
+
+        <!-- Touch / Click Nudge Controls for mobile accessibility -->
+        <div class="touch-controls" id="touchControls">
+          <button class="nudge-btn" id="btnLeft" type="button" aria-label="Slide Left">◀</button>
+          <button class="nudge-btn" id="btnRight" type="button" aria-label="Slide Right">▶</button>
+        </div>
+      </div>
+
+      <!-- Start / Level Complete / Win / Lose Overlay -->
+      <div class="screen-overlay" id="screenOverlay">
+        <div class="card" id="overlayCard"></div>
+      </div>
+    </main>
+
+    <footer class="footer-credits">G1195 • Amber Potentiometer • 2D Game Development Team</footer>
+  </div>
+
+  <script src="js/script.js" defer></script>
+</body>
+</html>

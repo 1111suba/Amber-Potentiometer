@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="amberBg" cx="40%" cy="32%" r="70%">
+      <stop offset="0%" stop-color="#ffd57a" />
+      <stop offset="55%" stop-color="#e87b16" />
+      <stop offset="100%" stop-color="#5d2306" />
+    </radialGradient>
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff8d6" />
+      <stop offset="100%" stop-color="#ff9b26" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#170e07" />
+  <polygon points="32,6 52,18 52,46 32,58 12,46 12,18" fill="url(#amberBg)" stroke="#ffba42" stroke-width="2.5" />
+  <polygon points="35,14 21,35 31,35 28,50 43,29 33,29" fill="url(#boltGrad)" stroke="#4c1c04" stroke-width="1.5" stroke-linejoin="round" />
+</svg>
