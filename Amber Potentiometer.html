@@ -57,6 +57,18 @@
       box-shadow: var(--shadow), 0 0 42px rgba(139, 92, 246, 0.35), inset 0 0 48px rgba(16, 185, 129, 0.18);
     }
 
+    body.theme-level-4 {
+      background:
+        radial-gradient(circle at 50% 88%, rgba(234, 88, 12, 0.36), transparent 52%),
+        radial-gradient(circle at 18% 22%, rgba(245, 158, 11, 0.22), transparent 44%),
+        linear-gradient(180deg, #070508 0%, #16090b 52%, #290d06 100%);
+    }
+
+    body.theme-level-4 .canvas-frame {
+      border-color: rgba(249, 115, 22, 0.68);
+      box-shadow: var(--shadow), 0 0 46px rgba(245, 158, 11, 0.38), inset 0 0 54px rgba(234, 88, 12, 0.22);
+    }
+
     .app-shell {
       width: 100%;
       height: 100dvh;
@@ -1048,6 +1060,7 @@
         levelBadgeEl.textContent = cfg.badge;
         goalLineEl.textContent = cfg.goal;
         document.body.classList.toggle("theme-level-3", levelNum === 3);
+        document.body.classList.toggle("theme-level-4", levelNum === 4);
         touchControlsEl.style.display = "flex";
         screenOverlayEl.classList.add("hidden");
         updateHud();
@@ -1060,7 +1073,7 @@
         state.targetCenter = 0.5;
         levelBadgeEl.textContent = "G1195 • 5 Levels";
         goalLineEl.textContent = LEVEL_CONFIGS[1].goal;
-        document.body.classList.remove("theme-level-3");
+        document.body.classList.remove("theme-level-3", "theme-level-4");
         touchControlsEl.style.display = "none";
 
         const levelButtonsHtml = [1, 2, 3, 4, 5].map((num) => {
@@ -1304,10 +1317,11 @@
       function update(dt) {
         state.bgTime += dt;
 
-        // Ambient cavern motes
+        // Ambient cavern motes (rise briskly as embers in Level 4)
+        const emberMult = state.level === 4 ? 2.4 : 1;
         for (const m of state.ambientMotes) {
-          m.x += m.vx * dt + Math.sin(state.bgTime * 0.8 + m.phase) * 4 * dt;
-          m.y += m.vy * dt;
+          m.x += (m.vx * dt + Math.sin(state.bgTime * (state.level === 4 ? 2.2 : 0.8) + m.phase) * 7 * dt);
+          m.y += m.vy * emberMult * dt;
           if (m.y < -10) {
             m.y = LOGICAL_H + 10;
             m.x = Math.random() * LOGICAL_W;
@@ -1709,12 +1723,19 @@
 
       function drawBackdrop() {
         const isVioletEmerald = state.level === 3;
+        const isMagmaObsidian = state.level === 4;
+        const magmaPulse = 0.5 + 0.5 * Math.sin(state.bgTime * 2.4);
 
         const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
         if (isVioletEmerald) {
           bgGrad.addColorStop(0, "#15072a");
           bgGrad.addColorStop(0.5, "#280f4c");
           bgGrad.addColorStop(1, "#0d041a");
+        } else if (isMagmaObsidian) {
+          bgGrad.addColorStop(0, "#080509");
+          bgGrad.addColorStop(0.45, "#19090c");
+          bgGrad.addColorStop(0.78, `rgba(${72 + Math.round(magmaPulse * 28)}, 18, 6, 1)`);
+          bgGrad.addColorStop(1, `rgba(${132 + Math.round(magmaPulse * 38)}, 40, 8, 1)`);
         } else {
           bgGrad.addColorStop(0, "#1c0d04");
           bgGrad.addColorStop(0.5, "#2b1407");
@@ -1723,7 +1744,24 @@
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-        // Volumetric light shafts (honey-amber for Levels 1,2,4,5; emerald-violet glow for Level 3)
+        // Intense amber magma underglow in Level 4
+        if (isMagmaObsidian) {
+          const underGlow = ctx.createRadialGradient(
+            LOGICAL_W * (0.5 + 0.08 * Math.sin(state.bgTime * 0.9)),
+            LOGICAL_H + 20,
+            40,
+            LOGICAL_W * 0.5,
+            LOGICAL_H * 0.8,
+            480
+          );
+          underGlow.addColorStop(0, `rgba(251, 191, 36, ${0.26 + magmaPulse * 0.14})`);
+          underGlow.addColorStop(0.45, `rgba(234, 88, 12, ${0.18 + magmaPulse * 0.08})`);
+          underGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = underGlow;
+          ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        }
+
+        // Volumetric light shafts
         ctx.save();
         for (let i = 0; i < 3; i++) {
           const xBase = 210 + i * 265;
@@ -1732,6 +1770,11 @@
             beam.addColorStop(0, i % 2 === 0 ? "rgba(52, 211, 153, 0.14)" : "rgba(167, 139, 250, 0.12)");
             beam.addColorStop(0.55, "rgba(16, 185, 129, 0.06)");
             beam.addColorStop(1, "rgba(0, 0, 0, 0)");
+          } else if (isMagmaObsidian) {
+            const flicker = 0.13 + 0.06 * Math.sin(state.bgTime * 4.2 + i * 1.7);
+            beam.addColorStop(0, `rgba(251, 191, 36, ${flicker})`);
+            beam.addColorStop(0.5, `rgba(249, 115, 22, ${flicker * 0.72})`);
+            beam.addColorStop(1, "rgba(234, 88, 12, 0.03)");
           } else {
             beam.addColorStop(0, "rgba(251, 191, 36, 0.08)");
             beam.addColorStop(0.55, "rgba(217, 119, 6, 0.035)");
@@ -1748,7 +1791,7 @@
         }
         ctx.restore();
 
-        // Side crystal veins
+        // Side crystal / obsidian formations
         const crystals = [
           [[0, 140], [58, 195], [32, 325], [0, 360]],
           [[LOGICAL_W, 130], [LOGICAL_W - 62, 200], [LOGICAL_W - 28, 330], [LOGICAL_W, 380]]
@@ -1761,14 +1804,21 @@
           if (isVioletEmerald) {
             cg.addColorStop(0, "rgba(139, 92, 246, 0.34)");
             cg.addColorStop(1, "rgba(16, 185, 129, 0.24)");
+          } else if (isMagmaObsidian) {
+            cg.addColorStop(0, "#0b070b");
+            cg.addColorStop(1, "#2a0e09");
           } else {
             cg.addColorStop(0, "rgba(245, 158, 11, 0.24)");
             cg.addColorStop(1, "rgba(120, 53, 15, 0.14)");
           }
           ctx.fillStyle = cg;
           ctx.fill();
-          ctx.strokeStyle = isVioletEmerald ? "rgba(52, 211, 153, 0.45)" : "rgba(251, 191, 36, 0.28)";
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = isVioletEmerald
+            ? "rgba(52, 211, 153, 0.45)"
+            : isMagmaObsidian
+              ? `rgba(251, 146, 60, ${0.48 + magmaPulse * 0.28})`
+              : "rgba(251, 191, 36, 0.28)";
+          ctx.lineWidth = isMagmaObsidian ? 2 : 1.5;
           ctx.stroke();
         });
 
@@ -1778,6 +1828,9 @@
           if (isVioletEmerald) {
             g.addColorStop(0, "#120624");
             g.addColorStop(1, "#3b1768");
+          } else if (isMagmaObsidian) {
+            g.addColorStop(0, "#070509");
+            g.addColorStop(1, "#29100b");
           } else {
             g.addColorStop(0, "#140903");
             g.addColorStop(1, "#3b1c0a");
@@ -1793,15 +1846,22 @@
 
           ctx.beginPath();
           ctx.arc(st.x, st.h - 2, 3.5, 0, Math.PI * 2);
-          ctx.fillStyle = isVioletEmerald ? "rgba(52, 211, 153, 0.45)" : "rgba(245, 158, 11, 0.35)";
+          ctx.fillStyle = isVioletEmerald
+            ? "rgba(52, 211, 153, 0.45)"
+            : isMagmaObsidian
+              ? `rgba(251, 146, 60, ${0.55 + magmaPulse * 0.35})`
+              : "rgba(245, 158, 11, 0.35)";
           ctx.fill();
         }
 
-        // Cavern floor rim
+        // Cavern floor rim (with glowing magma fissures in Level 4)
         const floorGrad = ctx.createLinearGradient(0, 445, 0, LOGICAL_H);
         if (isVioletEmerald) {
           floorGrad.addColorStop(0, "rgba(44, 18, 82, 0.78)");
           floorGrad.addColorStop(1, "#070312");
+        } else if (isMagmaObsidian) {
+          floorGrad.addColorStop(0, "rgba(20, 9, 12, 0.88)");
+          floorGrad.addColorStop(1, "#090304");
         } else {
           floorGrad.addColorStop(0, "rgba(46, 22, 8, 0.7)");
           floorGrad.addColorStop(1, "#0b0401");
@@ -1809,19 +1869,50 @@
         ctx.fillStyle = floorGrad;
         ctx.fillRect(0, 452, LOGICAL_W, LOGICAL_H - 452);
 
-        // Ambient floating pollen / emerald-violet motes
+        if (isMagmaObsidian) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(249, 115, 22, ${0.42 + magmaPulse * 0.38})`;
+          ctx.shadowColor = "#fbbf24";
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 454);
+          for (let fx = 0; fx <= LOGICAL_W; fx += 80) {
+            ctx.lineTo(fx, 454 + Math.sin(fx * 0.04 + state.bgTime * 1.5) * 3);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Ambient motes / rising magma embers
         for (let i = 0; i < state.ambientMotes.length; i++) {
           const m = state.ambientMotes[i];
-          ctx.beginPath();
-          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-          if (isVioletEmerald) {
-            ctx.fillStyle = i % 2 === 0
-              ? `rgba(110, 231, 183, ${m.alpha})`
-              : `rgba(196, 181, 253, ${m.alpha})`;
+          if (isMagmaObsidian) {
+            const flicker = 0.65 + 0.35 * Math.sin(state.bgTime * 9 + m.phase);
+            ctx.save();
+            ctx.shadowColor = "#f97316";
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r * 1.35, 0, Math.PI * 2);
+            ctx.fillStyle = i % 3 === 0
+              ? `rgba(253, 224, 71, ${Math.min(1, m.alpha * 1.6 * flicker)})`
+              : i % 3 === 1
+                ? `rgba(251, 146, 60, ${Math.min(1, m.alpha * 1.5 * flicker)})`
+                : `rgba(239, 68, 68, ${Math.min(1, m.alpha * 1.4 * flicker)})`;
+            ctx.fill();
+            ctx.restore();
           } else {
-            ctx.fillStyle = `rgba(253, 230, 138, ${m.alpha})`;
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+            if (isVioletEmerald) {
+              ctx.fillStyle = i % 2 === 0
+                ? `rgba(110, 231, 183, ${m.alpha})`
+                : `rgba(196, 181, 253, ${m.alpha})`;
+            } else {
+              ctx.fillStyle = `rgba(253, 230, 138, ${m.alpha})`;
+            }
+            ctx.fill();
           }
-          ctx.fill();
         }
       }
 
