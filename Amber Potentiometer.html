@@ -662,6 +662,50 @@
       const LOGICAL_H = 540;
       const TOTAL_LEVELS = 5;
 
+      const GAMEPLAY = {
+        startingLives: 3,
+        maxVoltage: 5,
+        freezeDuration: 1.2,
+        invulnDuration: 1.55,
+        shakeDuration: 0.34,
+        dangerFlashDuration: 0.5,
+        hintDuration: 3.0,
+        nearBandMargin: 0.11,
+        wiperKeySpeed: 0.74,
+        lowTimeWarningSec: 10,
+        maxParticles: 180,
+        maxPopups: 12,
+        maxRipples: 12,
+        maxDpr: 2
+      };
+
+      const LAYOUT = {
+        motorLeftX: 122,
+        motorRightX: 838,
+        motorY: 238,
+        ringLeftX: 345,
+        ringRightX: 615,
+        diffGearX: 480,
+        ringY: 162,
+        ringRadius: 56,
+        idlerLeftX: 422,
+        idlerRightX: 538,
+        floorY: 452,
+        holdBarW: 420,
+        holdBarH: 14,
+        holdBarY: 468
+      };
+
+      const UI_COLORS = {
+        greenBright: "#4ade80",
+        greenSoft: "#86efac",
+        amber: "#fbbf24",
+        gold: "#fde68a",
+        danger: "#ef4444",
+        orange: "#f97316",
+        cyan: "#7dd3fc"
+      };
+
       const TRACK = {
         x: 190,
         y: 362,
@@ -1120,7 +1164,7 @@
 
       function spawnParticles(x, y, count, color, speed = 130, gravity = 140, size = 4) {
         for (let i = 0; i < count; i++) {
-          if (state.particles.length >= 180) {
+          if (state.particles.length >= GAMEPLAY.maxParticles) {
             state.particles.shift();
           }
           const ang = Math.random() * Math.PI * 2;
@@ -1140,7 +1184,7 @@
       }
 
       function spawnRipple(x, y, color, maxRadius = 62) {
-        if (state.ripples.length >= 12) state.ripples.shift();
+        if (state.ripples.length >= GAMEPLAY.maxRipples) state.ripples.shift();
         state.ripples.push({
           x,
           y,
@@ -1152,8 +1196,8 @@
         });
       }
 
-      function spawnPopup(x, y, text, color = "#fde68a") {
-        if (state.popups.length >= 12) state.popups.shift();
+      function spawnPopup(x, y, text, color = UI_COLORS.gold) {
+        if (state.popups.length >= GAMEPLAY.maxPopups) state.popups.shift();
         state.popups.push({
           x,
           y,
@@ -1210,8 +1254,61 @@
       window.updateLevel4InitializationScript = updateLevel4InitializationScript;
 
       /* =========================================================================
-       * LEVEL START & SCREEN FLOW (5 LEVELS)
+       * LEVEL START & REFACTORED UI SCREEN RENDERING
        * ========================================================================= */
+      function applyLevelTheme(levelNum) {
+        LEVEL_2_THEME.apply(levelNum === 2);
+        document.body.classList.toggle("theme-level-3", levelNum === 3);
+        document.body.classList.toggle("theme-level-4", levelNum === 4);
+        document.body.classList.toggle("theme-level-5", levelNum === 5);
+      }
+
+      function renderOverlayCard({
+        badge,
+        title,
+        subtitle = "",
+        starsHtml = "",
+        stats = [],
+        fact = "",
+        extraHtml = "",
+        primaryBtn,
+        secondaryBtn = null
+      }) {
+        touchControlsEl.style.display = "none";
+        const statsMarkup = stats.length
+          ? `<div class="stats-row">${stats.map((s) => `<div class="stat-chip">${s}</div>`).join("")}</div>`
+          : "";
+        const secondaryMarkup = secondaryBtn
+          ? `<button class="btn-secondary" id="overlaySecondaryBtn" type="button">${secondaryBtn.label}</button>`
+          : "";
+
+        overlayCardEl.innerHTML = `
+          <div class="title-badge">${badge}</div>
+          <h1>${title}</h1>
+          ${subtitle ? `<p class="subtitle">${subtitle}</p>` : ""}
+          ${starsHtml}
+          ${extraHtml}
+          ${statsMarkup}
+          ${fact ? `<div class="fact-card">${fact}</div>` : ""}
+          <div class="btn-row">
+            <button class="btn-primary" id="overlayPrimaryBtn" type="button">${primaryBtn.label}</button>
+            ${secondaryMarkup}
+          </div>
+        `;
+        screenOverlayEl.classList.remove("hidden");
+
+        document.getElementById("overlayPrimaryBtn").addEventListener("click", () => {
+          Sound.click();
+          primaryBtn.onClick();
+        });
+        if (secondaryBtn) {
+          document.getElementById("overlaySecondaryBtn").addEventListener("click", () => {
+            Sound.click();
+            secondaryBtn.onClick();
+          });
+        }
+      }
+
       function startLevel(levelNum, keepScore = false) {
         const cfg = LEVEL_CONFIGS[levelNum];
         if (!keepScore && levelNum === 1) {
@@ -1238,7 +1335,7 @@
         state.nearBand = false;
         state.elapsed = 0;
         state.timeLeft = cfg.timeLimit;
-        state.lives = 3;
+        state.lives = GAMEPLAY.startingLives;
         state.freezeTimer = 0;
         state.invulnTimer = 0;
         state.dripSpawnTimer = cfg.initialDripDelay !== undefined ? cfg.initialDripDelay : 1.05;
@@ -1260,10 +1357,7 @@
 
         levelBadgeEl.textContent = cfg.badge;
         goalLineEl.textContent = cfg.goal;
-        LEVEL_2_THEME.apply(levelNum === 2);
-        document.body.classList.toggle("theme-level-3", levelNum === 3);
-        document.body.classList.toggle("theme-level-4", levelNum === 4);
-        document.body.classList.toggle("theme-level-5", levelNum === 5);
+        applyLevelTheme(levelNum);
         touchControlsEl.style.display = "flex";
         screenOverlayEl.classList.add("hidden");
         updateHud();
@@ -1274,11 +1368,9 @@
         state.level = 1;
         state.wiperPos = 0.5;
         state.targetCenter = 0.5;
-        levelBadgeEl.textContent = "G1195 • 5 Levels";
+        levelBadgeEl.textContent = `G1195 • ${TOTAL_LEVELS} Levels`;
         goalLineEl.textContent = LEVEL_CONFIGS[1].goal;
-        LEVEL_2_THEME.apply(false);
-        document.body.classList.remove("theme-level-3", "theme-level-4", "theme-level-5");
-        touchControlsEl.style.display = "none";
+        applyLevelTheme(0);
 
         const levelButtonsHtml = [1, 2, 3, 4, 5].map((num) => {
           const c = LEVEL_CONFIGS[num];
@@ -1290,22 +1382,12 @@
           `;
         }).join("");
 
-        overlayCardEl.innerHTML = `
-          <div class="title-badge">Fossilized Amber Caverns • 5 Stages</div>
-          <h1>Amber Potentiometer ⚡🟠</h1>
-          <p class="subtitle">
-            Slide the wiper to divide 5V between twin motors, balance coupled puzzle rings, and survive hardening resin drips.
-          </p>
-          <div class="level-grid">${levelButtonsHtml}</div>
-          <div class="btn-row">
-            <button class="btn-primary" id="btnPlayStart" type="button">Play From Level 1 ⚡</button>
-          </div>
-        `;
-        screenOverlayEl.classList.remove("hidden");
-
-        document.getElementById("btnPlayStart").addEventListener("click", () => {
-          Sound.click();
-          startLevel(1, false);
+        renderOverlayCard({
+          badge: `Fossilized Amber Caverns • ${TOTAL_LEVELS} Stages`,
+          title: "Amber Potentiometer ⚡🟠",
+          subtitle: "Slide the wiper to divide 5V between twin motors, balance coupled puzzle rings, and survive hardening resin drips.",
+          extraHtml: `<div class="level-grid">${levelButtonsHtml}</div>`,
+          primaryBtn: { label: "Play From Level 1 ⚡", onClick: () => startLevel(1, false) }
         });
 
         overlayCardEl.querySelectorAll(".level-tile").forEach((btn) => {
@@ -1343,7 +1425,6 @@
           state.bestScore = state.runScore;
         }
 
-        // Per-level star rating (1 to 3 stars)
         let levelStars = 1;
         if (cfg.hasResin) {
           if (state.lives === 3 && state.timeLeft >= 10) levelStars = 3;
@@ -1358,50 +1439,25 @@
         if (level === TOTAL_LEVELS) {
           spawnConfetti();
         }
-
-        touchControlsEl.style.display = "none";
         updateHud();
 
         const isFinal = level >= TOTAL_LEVELS;
         const nextCfg = !isFinal ? LEVEL_CONFIGS[level + 1] : null;
-        const statsHtml = cfg.hasResin
-          ? `<div class="stat-chip">❤️ Lives: ${state.lives}/3</div>
-             <div class="stat-chip">⏱️ Left: ${state.timeLeft.toFixed(1)}s</div>
-             <div class="stat-chip">✨ +${levelPts} pts</div>
-             <div class="stat-chip">🏆 Total: ${state.runScore}</div>`
-          : `<div class="stat-chip">⏱️ ${cfg.timeLimit > 0 ? `Left: ${state.timeLeft.toFixed(1)}s` : `Time: ${state.elapsed.toFixed(1)}s`}</div>
-             <div class="stat-chip">✨ +${levelPts} pts</div>
-             <div class="stat-chip">🏆 Total: ${state.runScore}</div>`;
+        const stats = cfg.hasResin
+          ? [`❤️ Lives: ${state.lives}/${GAMEPLAY.startingLives}`, `⏱️ Left: ${state.timeLeft.toFixed(1)}s`, `✨ +${levelPts} pts`, `🏆 Total: ${state.runScore}`]
+          : [`⏱️ ${cfg.timeLimit > 0 ? `Left: ${state.timeLeft.toFixed(1)}s` : `Time: ${state.elapsed.toFixed(1)}s`}`, `✨ +${levelPts} pts`, `🏆 Total: ${state.runScore}`];
 
-        const primaryBtnHtml = isFinal
-          ? `<button class="btn-primary" id="btnNextLevel" type="button">Claim Grand Trophy 🏆</button>`
-          : `<button class="btn-primary" id="btnNextLevel" type="button">Level ${level + 1}: ${nextCfg.shortName} ➡️</button>`;
-
-        overlayCardEl.innerHTML = `
-          <div class="title-badge">Level ${level} of ${TOTAL_LEVELS} Complete ✨</div>
-          <h1>${copy.title}</h1>
-          <p class="subtitle">${copy.subtitle}</p>
-          <div class="stars-display" aria-label="${levelStars} out of 3 stars">${starStr}</div>
-          <div class="stats-row">${statsHtml}</div>
-          <div class="fact-card">${cfg.fact}</div>
-          <div class="btn-row">
-            ${primaryBtnHtml}
-            <button class="btn-secondary" id="btnReplayLvl" type="button">Replay Level ${level} 🔁</button>
-          </div>
-        `;
-        screenOverlayEl.classList.remove("hidden");
-
-        document.getElementById("btnNextLevel").addEventListener("click", () => {
-          Sound.click();
-          if (isFinal) {
-            showWinScreen(true);
-          } else {
-            startLevel(level + 1, true);
-          }
-        });
-        document.getElementById("btnReplayLvl").addEventListener("click", () => {
-          Sound.click();
-          startLevel(level, false);
+        renderOverlayCard({
+          badge: `Level ${level} of ${TOTAL_LEVELS} Complete ✨`,
+          title: copy.title,
+          subtitle: copy.subtitle,
+          starsHtml: `<div class="stars-display" aria-label="${levelStars} out of 3 stars">${starStr}</div>`,
+          stats,
+          fact: cfg.fact,
+          primaryBtn: isFinal
+            ? { label: "Claim Grand Trophy 🏆", onClick: () => showWinScreen(true) }
+            : { label: `Level ${level + 1}: ${nextCfg.shortName} ➡️`, onClick: () => startLevel(level + 1, true) },
+          secondaryBtn: { label: `Replay Level ${level} 🔁`, onClick: () => startLevel(level, false) }
         });
       }
 
@@ -1413,50 +1469,27 @@
           spawnConfetti();
           const livesBonus = state.lives * 300;
           const timeBonus = Math.round(state.timeLeft * 25);
-          const finalePts = 1000 + livesBonus + timeBonus;
-          state.runScore += finalePts;
+          state.runScore += 1000 + livesBonus + timeBonus;
           if (state.runScore > state.bestScore) {
             state.bestScore = state.runScore;
           }
         }
 
-        // Star rating based on remaining time and lives
         let stars = 1;
-        if (state.lives === 3 && state.timeLeft >= 12) {
-          stars = 3;
-        } else if (state.lives >= 2 && state.timeLeft >= 5) {
-          stars = 2;
-        }
+        if (state.lives === GAMEPLAY.startingLives && state.timeLeft >= 12) stars = 3;
+        else if (state.lives >= 2 && state.timeLeft >= 5) stars = 2;
         state.stars = stars;
         const starStr = "⭐".repeat(stars) + "☆".repeat(3 - stars);
 
-        touchControlsEl.style.display = "none";
         updateHud();
-
-        overlayCardEl.innerHTML = `
-          <div class="title-badge">All 5 Caverns Synchronized 🏆</div>
-          <h1>Grand Victory! ⚡✨</h1>
-          <div class="stars-display" aria-label="${stars} out of 3 stars">${starStr}</div>
-          <div class="stats-row">
-            <div class="stat-chip">❤️ Lives: ${state.lives}/3</div>
-            <div class="stat-chip">⏱️ Left: ${state.timeLeft.toFixed(1)}s</div>
-            <div class="stat-chip">🏆 Score: ${state.runScore}</div>
-          </div>
-          <div class="fact-card">${cfg.fact}</div>
-          <div class="btn-row">
-            <button class="btn-primary" id="btnPlayAgain" type="button">Play Again 🔁</button>
-            <button class="btn-secondary" id="btnOpenMenu" type="button">Level Select 🧭</button>
-          </div>
-        `;
-        screenOverlayEl.classList.remove("hidden");
-
-        document.getElementById("btnPlayAgain").addEventListener("click", () => {
-          Sound.click();
-          startLevel(1, false);
-        });
-        document.getElementById("btnOpenMenu").addEventListener("click", () => {
-          Sound.click();
-          renderStartScreen();
+        renderOverlayCard({
+          badge: `All ${TOTAL_LEVELS} Caverns Synchronized 🏆`,
+          title: "Grand Victory! ⚡✨",
+          starsHtml: `<div class="stars-display" aria-label="${stars} out of 3 stars">${starStr}</div>`,
+          stats: [`❤️ Lives: ${state.lives}/${GAMEPLAY.startingLives}`, `⏱️ Left: ${state.timeLeft.toFixed(1)}s`, `🏆 Score: ${state.runScore}`],
+          fact: cfg.fact,
+          primaryBtn: { label: "Play Again 🔁", onClick: () => startLevel(1, false) },
+          secondaryBtn: { label: "Level Select 🧭", onClick: () => renderStartScreen() }
         });
       }
 
@@ -1465,36 +1498,17 @@
         state.mode = "lose";
         state.loseReason = reason;
         Sound.gameOver();
-        touchControlsEl.style.display = "none";
         updateHud();
 
-        const title = reason === "hits" ? "Encased in Resin! 🟠" : "Time Expired! ⏱️";
-        const msg = reason === "hits"
-          ? "3 hardening drips froze the wiper! Watch the ceiling swells and slide aside right before they drop."
-          : "So close! Stay inside the green zone to charge stability faster.";
-
-        overlayCardEl.innerHTML = `
-          <div class="title-badge">Level ${state.level} Halted 💥</div>
-          <h1>${title}</h1>
-          <p class="subtitle">${msg}</p>
-          <div class="stats-row">
-            <div class="stat-chip">✨ Hold: ${Math.round((state.holdProgress / cfg.holdRequired) * 100)}%</div>
-            <div class="stat-chip">🏆 Best: ${state.bestScore}</div>
-          </div>
-          <div class="btn-row">
-            <button class="btn-primary" id="btnTryAgain" type="button">Try again 🔁</button>
-            <button class="btn-secondary" id="btnLoseMenu" type="button">Level Select 🧭</button>
-          </div>
-        `;
-        screenOverlayEl.classList.remove("hidden");
-
-        document.getElementById("btnTryAgain").addEventListener("click", () => {
-          Sound.click();
-          startLevel(state.level, false);
-        });
-        document.getElementById("btnLoseMenu").addEventListener("click", () => {
-          Sound.click();
-          renderStartScreen();
+        renderOverlayCard({
+          badge: `Level ${state.level} Halted 💥`,
+          title: reason === "hits" ? "Encased in Resin! 🟠" : "Time Expired! ⏱️",
+          subtitle: reason === "hits"
+            ? "3 hardening drips froze the wiper! Watch the ceiling swells and slide aside right before they drop."
+            : "So close! Stay inside the green zone to charge stability faster.",
+          stats: [`✨ Hold: ${Math.round((state.holdProgress / cfg.holdRequired) * 100)}%`, `🏆 Best: ${state.bestScore}`],
+          primaryBtn: { label: "Try again 🔁", onClick: () => startLevel(state.level, false) },
+          secondaryBtn: { label: "Level Select 🧭", onClick: () => renderStartScreen() }
         });
       }
 
@@ -1630,10 +1644,10 @@
         }
 
         // Motors & coupled puzzle rings rotate smoothly with live voltage
-        const va = 5 * state.wiperPos;
-        const vb = 5 * (1 - state.wiperPos);
-        const speedA = 0.55 + (va / 5) * 4.4;
-        const speedB = 0.55 + (vb / 5) * 4.4;
+        const va = GAMEPLAY.maxVoltage * state.wiperPos;
+        const vb = GAMEPLAY.maxVoltage * (1 - state.wiperPos);
+        const speedA = 0.55 + (va / GAMEPLAY.maxVoltage) * 4.4;
+        const speedB = 0.55 + (vb / GAMEPLAY.maxVoltage) * 4.4;
         state.angleMotorA += speedA * dt;
         state.angleMotorB -= speedB * dt;
         state.angleRingA += speedA * 0.58 * dt;
@@ -1647,7 +1661,7 @@
 
         if (state.hintActive) {
           state.hintTimer += dt;
-          if (state.hintTimer >= 3.0) {
+          if (state.hintTimer >= GAMEPLAY.hintDuration) {
             state.hintActive = false;
           }
         }
@@ -1657,19 +1671,19 @@
         if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
         if (state.surgeFlash > 0) state.surgeFlash = Math.max(0, state.surgeFlash - dt);
 
-        // Freeze countdown (1.2s when struck by hardening resin)
+        // Freeze countdown when struck by hardening resin
         if (state.freezeTimer > 0) {
           state.freezeTimer = Math.max(0, state.freezeTimer - dt);
           if (state.freezeTimer === 0) {
             Sound.thaw();
             const wx = TRACK.x + state.wiperPos * TRACK.w;
-            spawnParticles(wx, TRACK.y, 16, "#fbbf24", 160, 200, 4.5);
-            spawnPopup(wx, TRACK.y - 42, "THAWED!", "#fde68a");
+            spawnParticles(wx, TRACK.y, 16, UI_COLORS.amber, 160, 200, 4.5);
+            spawnPopup(wx, TRACK.y - 42, "THAWED!", UI_COLORS.gold);
           }
         } else {
           const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
           if (moveDir !== 0 && !input.dragging) {
-            const targetVel = moveDir * 0.74;
+            const targetVel = moveDir * GAMEPLAY.wiperKeySpeed;
             state.wiperVel += (targetVel - state.wiperVel) * Math.min(1, dt * 14);
             moveWiperTo(state.wiperPos + state.wiperVel * dt);
           } else {
@@ -1717,13 +1731,13 @@
         // Band evaluation (green = perfect, amber = near)
         const dist = Math.abs(state.wiperPos - state.targetCenter);
         state.inBand = dist <= cfg.bandHalfWidth;
-        state.nearBand = !state.inBand && dist <= cfg.bandHalfWidth + 0.11;
+        state.nearBand = !state.inBand && dist <= cfg.bandHalfWidth + GAMEPLAY.nearBandMargin;
 
         if (state.inBand && !state.wasInBand) {
           Sound.enterTarget();
           const wx = TRACK.x + state.wiperPos * TRACK.w;
-          spawnParticles(wx, TRACK.y, 10, "#4ade80", 90, 60, 3.5);
-          spawnRipple(wx, TRACK.y, "#4ade80", 58);
+          spawnParticles(wx, TRACK.y, 10, UI_COLORS.greenBright, 90, 60, 3.5);
+          spawnRipple(wx, TRACK.y, UI_COLORS.greenBright, 58);
         }
         state.wasInBand = state.inBand;
 
@@ -1797,14 +1811,14 @@
 
                 if (state.invulnTimer <= 0 && state.freezeTimer <= 0) {
                   state.lives -= 1;
-                  state.freezeTimer = 1.2;
-                  state.invulnTimer = 1.55;
-                  state.shakeTimer = 0.34;
-                  state.dangerFlash = 0.5;
+                  state.freezeTimer = GAMEPLAY.freezeDuration;
+                  state.invulnTimer = GAMEPLAY.invulnDuration;
+                  state.shakeTimer = GAMEPLAY.shakeDuration;
+                  state.dangerFlash = GAMEPLAY.dangerFlashDuration;
                   Sound.resinHit();
-                  spawnParticles(wx, TRACK.y, 22, "#f97316", 190, 220, 5);
-                  spawnParticles(wx, TRACK.y, 10, "#ef4444", 150, 160, 4);
-                  spawnRipple(wx, TRACK.y, "#ef4444", 72);
+                  spawnParticles(wx, TRACK.y, 22, UI_COLORS.orange, 190, 220, 5);
+                  spawnParticles(wx, TRACK.y, 10, UI_COLORS.danger, 150, 160, 4);
+                  spawnRipple(wx, TRACK.y, UI_COLORS.danger, 72);
                   spawnPopup(wx, TRACK.y - 46, "💥 FROZEN! -1 ❤️", "#fca5a5");
 
                   if (state.lives <= 0) {
@@ -1938,7 +1952,7 @@
             true
           );
 
-          const hearts = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, 3 - state.lives));
+          const hearts = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, GAMEPLAY.startingLives - state.lives));
           syncPill(hudLives, hearts, state.lives === 1 ? "hud-pill warn" : "hud-pill", true);
         } else {
           syncPill(hudResin, "", "hud-pill", false);
@@ -1949,7 +1963,7 @@
           syncPill(
             hudTime,
             `⏱️ ${state.timeLeft.toFixed(1)}s`,
-            state.timeLeft <= 10 && state.mode === "playing" ? "hud-pill warn" : "hud-pill"
+            state.timeLeft <= GAMEPLAY.lowTimeWarningSec && state.mode === "playing" ? "hud-pill warn" : "hud-pill"
           );
         } else {
           syncPill(hudTime, `⏱️ ${state.elapsed.toFixed(1)}s`, "hud-pill");
@@ -2470,10 +2484,10 @@
       }
 
       function drawCoupledPuzzleRings(va, vb) {
-        const y = 162;
-        const ringAX = 345;
-        const diffX = 480;
-        const ringBX = 615;
+        const y = LAYOUT.ringY;
+        const ringAX = LAYOUT.ringLeftX;
+        const diffX = LAYOUT.diffGearX;
+        const ringBX = LAYOUT.ringRightX;
 
         ctx.save();
         ctx.strokeStyle = state.surgeWarned
@@ -2486,12 +2500,12 @@
         ctx.stroke();
         ctx.restore();
 
-        drawPuzzleRing(ringAX, y, 56, state.angleRingA, va / 5, "A");
-        drawPuzzleRing(ringBX, y, 56, state.angleRingB, vb / 5, "B");
+        drawPuzzleRing(ringAX, y, LAYOUT.ringRadius, state.angleRingA, va / GAMEPLAY.maxVoltage, "A");
+        drawPuzzleRing(ringBX, y, LAYOUT.ringRadius, state.angleRingB, vb / GAMEPLAY.maxVoltage, "B");
 
         // Counter-rotating coupled idler pinions meshed between Ring A, Differential, and Ring B
-        drawGear(422, y, 22, 16, 10, -state.angleRingA * 1.35, "#b45309", "#fde68a", 4);
-        drawGear(538, y, 22, 16, 10, -state.angleRingB * 1.35, "#b45309", "#fde68a", 4);
+        drawGear(LAYOUT.idlerLeftX, y, 22, 16, 10, -state.angleRingA * 1.35, "#b45309", UI_COLORS.gold, 4);
+        drawGear(LAYOUT.idlerRightX, y, 22, 16, 10, -state.angleRingB * 1.35, "#b45309", UI_COLORS.gold, 4);
 
         drawGear(
           diffX,
@@ -2894,10 +2908,10 @@
       function drawHoldProgressBar() {
         const cfg = LEVEL_CONFIGS[state.level];
         const ratio = clamp(state.holdProgress / cfg.holdRequired, 0, 1);
-        const barW = 420;
-        const barH = 14;
+        const barW = LAYOUT.holdBarW;
+        const barH = LAYOUT.holdBarH;
         const barX = (LOGICAL_W - barW) / 2;
-        const barY = 468;
+        const barY = LAYOUT.holdBarY;
 
         drawRoundedRect(barX, barY, barW, barH, 8);
         ctx.fillStyle = "rgba(18, 8, 3, 0.85)";
@@ -2910,7 +2924,7 @@
           drawRoundedRect(barX + 2, barY + 2, Math.max(10, (barW - 4) * ratio), barH - 4, 6);
           const g = ctx.createLinearGradient(barX, 0, barX + barW, 0);
           g.addColorStop(0, "#f59e0b");
-          g.addColorStop(0.65, "#4ade80");
+          g.addColorStop(0.65, UI_COLORS.greenBright);
           g.addColorStop(1, "#bbf7d0");
           ctx.fillStyle = g;
           ctx.fill();
@@ -2918,10 +2932,10 @@
 
         ctx.textAlign = "center";
         ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
-        ctx.fillStyle = state.inBand ? "#86efac" : "#fde68a";
+        ctx.fillStyle = state.inBand ? UI_COLORS.greenSoft : UI_COLORS.gold;
         const label = state.inBand
           ? `✨ Charging Stability: ${state.holdProgress.toFixed(1)}s / ${cfg.holdRequired.toFixed(1)}s (${Math.round(ratio * 100)}%)`
-          : `Level ${state.level}/5 • Hold in green band: ${state.holdProgress.toFixed(1)}s / ${cfg.holdRequired.toFixed(1)}s`;
+          : `Level ${state.level}/${TOTAL_LEVELS} • Hold in green band: ${state.holdProgress.toFixed(1)}s / ${cfg.holdRequired.toFixed(1)}s`;
         ctx.fillText(label, LOGICAL_W / 2, barY - 8);
 
         ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
@@ -2980,7 +2994,7 @@
       }
 
       function render() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, GAMEPLAY.maxDpr);
         const targetW = Math.round(LOGICAL_W * dpr);
         const targetH = Math.round(LOGICAL_H * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -2992,17 +3006,17 @@
         ctx.scale(dpr, dpr);
 
         if (state.shakeTimer > 0) {
-          const mag = 9 * (state.shakeTimer / 0.34);
+          const mag = 9 * (state.shakeTimer / GAMEPLAY.shakeDuration);
           ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
         }
 
-        const va = 5 * state.wiperPos;
-        const vb = 5 * (1 - state.wiperPos);
+        const va = GAMEPLAY.maxVoltage * state.wiperPos;
+        const vb = GAMEPLAY.maxVoltage * (1 - state.wiperPos);
 
         drawBackdrop();
         drawCoupledPuzzleRings(va, vb);
-        drawMotorUnit(122, 238, "MOTOR A", va, state.angleMotorA, true);
-        drawMotorUnit(838, 238, "MOTOR B", vb, state.angleMotorB, false);
+        drawMotorUnit(LAYOUT.motorLeftX, LAYOUT.motorY, "MOTOR A", va, state.angleMotorA, true);
+        drawMotorUnit(LAYOUT.motorRightX, LAYOUT.motorY, "MOTOR B", vb, state.angleMotorB, false);
         drawPotentiometerTrack(va, vb);
 
         if (state.mode === "playing" && LEVEL_CONFIGS[state.level].hasResin) {
