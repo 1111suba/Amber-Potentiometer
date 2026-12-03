@@ -843,9 +843,10 @@
           maxDrips: 3,
           dripInterval: 1.24,
           dripSwell: 0.54,
-          dripStartSpeed: 560,
-          dripAccel: 1200,
-          dripMaxSpeed: 980,
+          antiGravityThrust: 1.55,
+          dripStartSpeed: 620,
+          dripAccel: 1450,
+          dripMaxSpeed: 1080,
           hasSurges: true,
           surgePeriod: 6.8,
           hasBonusDrops: true,
@@ -1779,8 +1780,14 @@
             } else if (d.state === "falling") {
               const prevY = d.y;
               const gravScale = state.gravity;
-              const maxDripV = state.level === 5 ? cfg.dripMaxSpeed : cfg.dripMaxSpeed * Math.max(0.6, gravScale);
-              d.vy = Math.min(maxDripV, d.vy + (cfg.dripAccel || 380) * Math.max(0.45, gravScale) * dt);
+              if (state.level === 5) {
+                // Zero-gravity hazard update: inverted anti-gravity propulsion accelerates downward velocity
+                const thrust = cfg.antiGravityThrust || 1.55;
+                d.vy = Math.min(cfg.dripMaxSpeed, d.vy + (cfg.dripAccel || 380) * thrust * dt);
+              } else {
+                const maxDripV = cfg.dripMaxSpeed * Math.max(0.6, gravScale);
+                d.vy = Math.min(maxDripV, d.vy + (cfg.dripAccel || 380) * Math.max(0.45, gravScale) * dt);
+              }
               d.y += d.vy * dt;
 
               // Swept collision matches the rounded droplet bulb center (d.y + 2) with zero tunneling
@@ -1848,7 +1855,11 @@
           for (let i = state.bonusDrops.length - 1; i >= 0; i--) {
             const b = state.bonusDrops[i];
             const prevY = b.y;
-            b.vy = Math.min(215 * Math.max(0.6, state.gravity), b.vy + 75 * state.gravity * dt);
+            if (state.level === 5) {
+              b.vy = Math.min(310, b.vy + 220 * dt);
+            } else {
+              b.vy = Math.min(215 * Math.max(0.6, state.gravity), b.vy + 75 * state.gravity * dt);
+            }
             b.y += b.vy * dt;
 
             if (sweptCircleIntersectsRect(b.x, prevY, b.y, b.radius + 3, wiperRectX, wiperRectY, TRACK.wiperW, TRACK.wiperH)) {
@@ -2767,22 +2778,35 @@
             scaleX = swell;
             scaleY = swell;
           } else if (d.state === "falling") {
-            // Velocity-scaled vertical stretch & speed streak trail
-            const speedNorm = clamp((d.vy - 180) / 700, 0, 1);
-            scaleX = 1 - speedNorm * 0.12;
-            scaleY = 1 + speedNorm * (state.level === 4 ? 0.36 : 0.24);
+            // Velocity-scaled vertical stretch, speed streak, and Level 5 anti-gravity propulsion wake
+            const isZeroGHazard = state.level === 5;
+            const speedNorm = clamp((d.vy - 180) / (isZeroGHazard ? 880 : 700), 0, 1);
+            scaleX = 1 - speedNorm * (isZeroGHazard ? 0.14 : 0.12);
+            scaleY = 1 + speedNorm * (isZeroGHazard ? 0.44 : state.level === 4 ? 0.36 : 0.24);
             if (speedNorm > 0.08) {
-              const trailLen = 16 + speedNorm * (state.level === 4 ? 48 : 30);
+              const trailLen = 16 + speedNorm * (isZeroGHazard ? 60 : state.level === 4 ? 48 : 30);
               const trailGrad = ctx.createLinearGradient(d.x, d.y - trailLen, d.x, d.y);
-              trailGrad.addColorStop(0, "rgba(251, 146, 60, 0)");
-              trailGrad.addColorStop(1, threatensWiper ? "rgba(239, 68, 68, 0.68)" : "rgba(249, 115, 22, 0.58)");
+              trailGrad.addColorStop(0, isZeroGHazard ? "rgba(125, 211, 252, 0)" : "rgba(251, 146, 60, 0)");
+              if (isZeroGHazard) {
+                trailGrad.addColorStop(0.45, "rgba(125, 211, 252, 0.45)");
+              }
+              trailGrad.addColorStop(1, threatensWiper ? "rgba(239, 68, 68, 0.72)" : "rgba(249, 115, 22, 0.62)");
               ctx.strokeStyle = trailGrad;
-              ctx.lineWidth = d.radius * 0.72;
+              ctx.lineWidth = d.radius * (isZeroGHazard ? 0.8 : 0.72);
               ctx.lineCap = "round";
               ctx.beginPath();
               ctx.moveTo(d.x, d.y - trailLen);
               ctx.lineTo(d.x, d.y);
               ctx.stroke();
+
+              if (isZeroGHazard) {
+                // Anti-gravity inverted propulsion shock ring
+                ctx.beginPath();
+                ctx.ellipse(d.x, d.y - d.radius * 0.9, d.radius * 1.15, 4, 0, Math.PI, Math.PI * 2);
+                ctx.strokeStyle = "rgba(125, 211, 252, 0.65)";
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+              }
             }
           }
 
@@ -2823,6 +2847,21 @@
           beamGrad.addColorStop(1, "rgba(74, 222, 128, 0)");
           ctx.fillStyle = beamGrad;
           ctx.fillRect(b.x - 9, b.y, 18, Math.max(0, TRACK.y - b.y));
+
+          // Level 5 anti-gravity wake streak on falling bonus orbs
+          if (state.level === 5) {
+            const wakeLen = 20 + clamp((b.vy - 120) / 190, 0, 1) * 26;
+            const wakeGrad = ctx.createLinearGradient(b.x, b.y - wakeLen, b.x, b.y);
+            wakeGrad.addColorStop(0, "rgba(125, 211, 252, 0)");
+            wakeGrad.addColorStop(1, "rgba(74, 222, 128, 0.55)");
+            ctx.strokeStyle = wakeGrad;
+            ctx.lineWidth = 6;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(b.x, b.y - wakeLen);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
 
           ctx.translate(b.x, b.y);
           ctx.scale(pulse, pulse);
