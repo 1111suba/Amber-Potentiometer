@@ -240,6 +240,7 @@
       padding: 4px 10px;
       font-size: clamp(11px, 1.3vw, 13px);
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
       color: var(--cream);
       backdrop-filter: blur(6px);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
@@ -625,17 +626,19 @@
           id: 1,
           shortName: "Amber Caverns",
           badge: "Level 1/5 • Amber Caverns",
-          goal: "⚡ Track the slowly drifting green band — make micro-adjustments for 2.0s!",
+          goal: "⚡ Gently track the green band as it drifts back and forth for 2.0s!",
           holdRequired: 2.0,
           holdDecay: 0.9,
           bandHalfWidth: 0.048,
-          startPos: 0.50,
-          targetStart: 0.42,
-          driftCenter: 0.46,
-          driftAmpA: 0.14,
-          driftAmpB: 0.04,
-          driftSpeedA: 0.28,
-          driftSpeedB: 0.19,
+          startPos: 0.36,
+          targetStart: 0.50,
+          driftCenter: 0.50,
+          driftMin: 0.36,
+          driftMax: 0.64,
+          driftAmpA: 0.11,
+          driftAmpB: 0.02,
+          driftSpeedA: 0.45,
+          driftSpeedB: 0.28,
           hasResin: false,
           maxDrips: 0,
           dripInterval: 99,
@@ -932,6 +935,7 @@
         drips: [],
         bonusDrops: [],
         particles: [],
+        ripples: [],
         popups: [],
         confetti: [],
         ambientMotes: [],
@@ -1017,6 +1021,9 @@
 
       function spawnParticles(x, y, count, color, speed = 130, gravity = 140, size = 4) {
         for (let i = 0; i < count; i++) {
+          if (state.particles.length >= 180) {
+            state.particles.shift();
+          }
           const ang = Math.random() * Math.PI * 2;
           const spd = (0.3 + Math.random() * 0.7) * speed;
           state.particles.push({
@@ -1033,7 +1040,21 @@
         }
       }
 
+      function spawnRipple(x, y, color, maxRadius = 62) {
+        if (state.ripples.length >= 12) state.ripples.shift();
+        state.ripples.push({
+          x,
+          y,
+          radius: 14,
+          maxRadius,
+          color,
+          life: 0.42,
+          maxLife: 0.42
+        });
+      }
+
       function spawnPopup(x, y, text, color = "#fde68a") {
+        if (state.popups.length >= 12) state.popups.shift();
         state.popups.push({
           x,
           y,
@@ -1077,8 +1098,8 @@
         state.wiperVel = 0;
         state.targetCenter = cfg.targetStart;
         state.prevTargetCenter = cfg.targetStart;
-        state.driftPhaseA = 0.5;
-        state.driftPhaseB = 1.4;
+        state.driftPhaseA = levelNum === 1 ? 0 : 0.5;
+        state.driftPhaseB = levelNum === 1 ? 0 : 1.4;
         state.surgeTimer = cfg.surgePeriod;
         state.surgeWarned = false;
         state.surgeFlash = 0;
@@ -1103,6 +1124,7 @@
         state.drips = [];
         state.bonusDrops = [];
         state.particles = [];
+        state.ripples = [];
         state.popups = [];
         state.confetti = [];
 
@@ -1337,11 +1359,15 @@
         Sound.dripSwell();
       }
 
-      function circleIntersectsRect(cx, cy, cr, rx, ry, rw, rh) {
+      function sweptCircleIntersectsRect(cx, prevY, nextY, cr, rx, ry, rw, rh) {
+        // Check closest point between the vertical sweep segment [minY, maxY] and AABB
         const closestX = clamp(cx, rx, rx + rw);
-        const closestY = clamp(cy, ry, ry + rh);
         const dx = cx - closestX;
-        const dy = cy - closestY;
+        const segTop = Math.min(prevY, nextY);
+        const segBot = Math.max(prevY, nextY);
+        let dy = 0;
+        if (segBot < ry) dy = ry - segBot;
+        else if (segTop > ry + rh) dy = segTop - (ry + rh);
         return dx * dx + dy * dy <= cr * cr;
       }
 
@@ -1416,6 +1442,12 @@
           p.y += p.vy * dt;
           p.life -= dt;
           if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          const rp = state.ripples[i];
+          rp.life -= dt;
+          if (rp.life <= 0) state.ripples.splice(i, 1);
         }
 
         for (let i = state.popups.length - 1; i >= 0; i--) {
@@ -1498,12 +1530,14 @@
           state.driftPhaseA += dt * (cfg.driftSpeedA + 0.14 * (va / 5));
           state.driftPhaseB += dt * (cfg.driftSpeedB + 0.14 * (vb / 5));
           const baseCenter = cfg.driftCenter !== undefined ? cfg.driftCenter : 0.50;
+          const minBound = cfg.driftMin !== undefined ? cfg.driftMin : 0.15;
+          const maxBound = cfg.driftMax !== undefined ? cfg.driftMax : 0.85;
           const desired = clamp(
             baseCenter
               + cfg.driftAmpA * Math.sin(state.driftPhaseA)
               + cfg.driftAmpB * Math.sin(state.driftPhaseB * 1.42),
-            0.15,
-            0.85
+            minBound,
+            maxBound
           );
           state.targetCenter += (desired - state.targetCenter) * Math.min(1, dt * 3.1);
         }
@@ -1517,6 +1551,7 @@
           Sound.enterTarget();
           const wx = TRACK.x + state.wiperPos * TRACK.w;
           spawnParticles(wx, TRACK.y, 10, "#4ade80", 90, 60, 3.5);
+          spawnRipple(wx, TRACK.y, "#4ade80", 58);
         }
         state.wasInBand = state.inBand;
 
@@ -1574,10 +1609,12 @@
                 d.vy = cfg.dripStartSpeed || 160;
               }
             } else if (d.state === "falling") {
+              const prevY = d.y;
               d.vy = Math.min(cfg.dripMaxSpeed, d.vy + (cfg.dripAccel || 380) * dt);
               d.y += d.vy * dt;
 
-              if (!d.hitChecked && circleIntersectsRect(d.x, d.y, d.radius, wiperRectX, wiperRectY, TRACK.wiperW, TRACK.wiperH)) {
+              // Swept collision matches the rounded droplet bulb center (d.y + 2) with zero tunneling
+              if (!d.hitChecked && sweptCircleIntersectsRect(d.x, prevY + 2, d.y + 2, d.radius * 0.9, wiperRectX, wiperRectY, TRACK.wiperW, TRACK.wiperH)) {
                 d.hitChecked = true;
                 state.drips.splice(i, 1);
 
@@ -1590,6 +1627,7 @@
                   Sound.resinHit();
                   spawnParticles(wx, TRACK.y, 22, "#f97316", 190, 220, 5);
                   spawnParticles(wx, TRACK.y, 10, "#ef4444", 150, 160, 4);
+                  spawnRipple(wx, TRACK.y, "#ef4444", 72);
                   spawnPopup(wx, TRACK.y - 46, "💥 FROZEN! -1 ❤️", "#fca5a5");
 
                   if (state.lives <= 0) {
@@ -1639,16 +1677,18 @@
 
           for (let i = state.bonusDrops.length - 1; i >= 0; i--) {
             const b = state.bonusDrops[i];
+            const prevY = b.y;
             b.vy = Math.min(215, b.vy + 75 * dt);
             b.y += b.vy * dt;
 
-            if (circleIntersectsRect(b.x, b.y, b.radius + 4, wiperRectX, wiperRectY, TRACK.wiperW, TRACK.wiperH)) {
+            if (sweptCircleIntersectsRect(b.x, prevY, b.y, b.radius + 3, wiperRectX, wiperRectY, TRACK.wiperW, TRACK.wiperH)) {
               state.timeLeft += b.gain;
               state.runScore += 150;
               if (state.runScore > state.bestScore) state.bestScore = state.runScore;
               Sound.bonusCatch();
               spawnParticles(b.x, b.y, 18, "#4ade80", 150, 80, 4.5);
               spawnParticles(b.x, b.y, 10, "#fde68a", 120, 60, 3.5);
+              spawnRipple(wx, TRACK.y, "#fde68a", 66);
               spawnPopup(wx, TRACK.y - 48, `⏱️ +${b.gain.toFixed(0)}s!`, "#86efac");
               state.bonusDrops.splice(i, 1);
               continue;
@@ -1665,62 +1705,76 @@
       }
 
       /* =========================================================================
-       * HUD SYNCHRONIZATION
+       * HUD SYNCHRONIZATION (DIFF-CACHED TO PREVENT LAYOUT JITTER)
        * ========================================================================= */
+      const hudCache = new WeakMap();
+      function syncPill(el, text, cls, visible = true) {
+        const prev = hudCache.get(el) || {};
+        if (prev.visible !== visible) {
+          el.style.display = visible ? "inline-flex" : "none";
+          prev.visible = visible;
+        }
+        if (visible) {
+          if (prev.text !== text) {
+            el.textContent = text;
+            prev.text = text;
+          }
+          if (prev.cls !== cls) {
+            el.className = cls;
+            prev.cls = cls;
+          }
+        }
+        hudCache.set(el, prev);
+      }
+
       function updateHud() {
         const cfg = LEVEL_CONFIGS[state.level];
         const va = 5 * state.wiperPos;
         const vb = 5 * (1 - state.wiperPos);
 
-        hudVoltage.textContent = `⚡ ${va.toFixed(2)}V / ${vb.toFixed(2)}V`;
+        syncPill(hudVoltage, `⚡ ${va.toFixed(2)}V / ${vb.toFixed(2)}V`, "hud-pill");
 
         if (state.freezeTimer > 0) {
-          hudGears.textContent = `⚙️ Frozen ${state.freezeTimer.toFixed(1)}s`;
-          hudGears.className = "hud-pill warn";
+          syncPill(hudGears, `⚙️ Frozen ${state.freezeTimer.toFixed(1)}s`, "hud-pill warn");
         } else if (cfg.hasSurges && state.surgeWarned) {
-          hudGears.textContent = "⚙️ Surge!";
-          hudGears.className = "hud-pill warn";
+          syncPill(hudGears, "⚙️ Surge!", "hud-pill warn");
         } else if (state.inBand) {
-          hudGears.textContent = "⚙️ Locked";
-          hudGears.className = "hud-pill perfect";
+          syncPill(hudGears, "⚙️ Locked", "hud-pill perfect");
         } else {
-          hudGears.textContent = cfg.driftAmpA > 0 ? "⚙️ Drifting" : "⚙️ Balancing";
-          hudGears.className = "hud-pill";
+          syncPill(hudGears, cfg.driftAmpA > 0 ? "⚙️ Drifting" : "⚙️ Balancing", "hud-pill");
         }
 
         const pct = Math.round((state.holdProgress / cfg.holdRequired) * 100);
-        hudHold.textContent = state.inBand ? `✨ ${pct}% Hold!` : `✨ ${pct}%`;
-        hudHold.className = state.inBand ? "hud-pill perfect" : "hud-pill";
+        syncPill(hudHold, state.inBand ? `✨ ${pct}% Hold!` : `✨ ${pct}%`, state.inBand ? "hud-pill perfect" : "hud-pill");
 
         if (cfg.hasResin) {
           const wx = TRACK.x + state.wiperPos * TRACK.w;
-          const threat = state.drips.some((d) => Math.abs(d.x - wx) < 42);
-          hudResin.style.display = "inline-flex";
-          hudLives.style.display = "inline-flex";
-          hudResin.textContent = state.freezeTimer > 0
-            ? "🟠 Hardened!"
-            : threat
-              ? "🟠 Incoming!"
-              : `🟠 Drips: ${state.drips.length}`;
-          hudResin.className = threat || state.freezeTimer > 0 ? "hud-pill warn" : "hud-pill";
+          const threat = state.drips.some((d) => Math.abs(d.x - wx) <= TRACK.wiperW * 0.5 + d.radius * 0.9);
+          syncPill(
+            hudResin,
+            state.freezeTimer > 0 ? "🟠 Hardened!" : threat ? "🟠 Incoming!" : `🟠 Drips: ${state.drips.length}`,
+            threat || state.freezeTimer > 0 ? "hud-pill warn" : "hud-pill",
+            true
+          );
 
           const hearts = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, 3 - state.lives));
-          hudLives.textContent = hearts;
-          hudLives.className = state.lives === 1 ? "hud-pill warn" : "hud-pill";
+          syncPill(hudLives, hearts, state.lives === 1 ? "hud-pill warn" : "hud-pill", true);
         } else {
-          hudResin.style.display = "none";
-          hudLives.style.display = "none";
+          syncPill(hudResin, "", "hud-pill", false);
+          syncPill(hudLives, "", "hud-pill", false);
         }
 
         if (cfg.timeLimit > 0) {
-          hudTime.textContent = `⏱️ ${state.timeLeft.toFixed(1)}s`;
-          hudTime.className = state.timeLeft <= 10 && state.mode === "playing" ? "hud-pill warn" : "hud-pill";
+          syncPill(
+            hudTime,
+            `⏱️ ${state.timeLeft.toFixed(1)}s`,
+            state.timeLeft <= 10 && state.mode === "playing" ? "hud-pill warn" : "hud-pill"
+          );
         } else {
-          hudTime.textContent = `⏱️ ${state.elapsed.toFixed(1)}s`;
-          hudTime.className = "hud-pill";
+          syncPill(hudTime, `⏱️ ${state.elapsed.toFixed(1)}s`, "hud-pill");
         }
 
-        hudBest.textContent = `🏆 Best: ${state.bestScore}`;
+        syncPill(hudBest, `🏆 Best: ${state.bestScore}`, "hud-pill");
       }
 
       /* =========================================================================
@@ -2358,17 +2412,29 @@
         ctx.restore();
 
         const tcx = x + state.targetCenter * w;
+        // Precision center alignment notch inside target band
+        ctx.save();
+        ctx.strokeStyle = state.inBand ? "rgba(220, 252, 231, 0.85)" : "rgba(134, 239, 172, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tcx, y - h / 2 - 4);
+        ctx.lineTo(tcx, y - h / 2 + 4);
+        ctx.moveTo(tcx, y + h / 2 - 4);
+        ctx.lineTo(tcx, y + h / 2 + 4);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.textAlign = "center";
         ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
         ctx.fillStyle = "#86efac";
         const driftDelta = state.targetCenter - state.prevTargetCenter;
         let dirArrow = "";
-        if (cfg.driftAmpA > 0 && Math.abs(driftDelta) > 0.0002) {
+        if (cfg.driftAmpA > 0 && Math.abs(driftDelta) > 0.00005) {
           dirArrow = driftDelta > 0 ? " ▶" : " ◀";
         }
         ctx.fillText(`GREEN ZONE${dirArrow}`, tcx, y - h / 2 - 14);
 
-        const dangerClose = cfg.hasResin && state.drips.some((d) => Math.abs(d.x - wx) < 38 && d.y > 120);
+        const dangerClose = cfg.hasResin && state.drips.some((d) => Math.abs(d.x - wx) <= TRACK.wiperW * 0.5 + d.radius * 0.9 && d.y > 120);
 
         let haloColor = "rgba(180, 83, 9, 0.25)";
         if (dangerClose || state.freezeTimer > 0) haloColor = "rgba(239, 68, 68, 0.55)";
@@ -2463,7 +2529,7 @@
         const wx = TRACK.x + state.wiperPos * TRACK.w;
 
         for (const d of state.drips) {
-          const threatensWiper = Math.abs(d.x - wx) < 38;
+          const threatensWiper = Math.abs(d.x - wx) <= TRACK.wiperW * 0.5 + d.radius * 0.9;
 
           ctx.save();
           const beamGrad = ctx.createLinearGradient(d.x, d.y, d.x, TRACK.y);
@@ -2582,6 +2648,19 @@
       }
 
       function drawParticlesAndPopups() {
+        for (const rp of state.ripples) {
+          const t = 1 - clamp(rp.life / rp.maxLife, 0, 1);
+          const radius = rp.radius + (rp.maxRadius - rp.radius) * t;
+          ctx.save();
+          ctx.globalAlpha = (1 - t) * 0.78;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+          ctx.strokeStyle = rp.color;
+          ctx.lineWidth = 3 * (1 - t * 0.6);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         for (const p of state.particles) {
           const alpha = clamp(p.life / p.maxLife, 0, 1);
           ctx.save();
@@ -2778,13 +2857,17 @@
       });
 
       /* =========================================================================
-       * MAIN 60 FPS REQUESTANIMATIONFRAME LOOP
+       * MAIN 60+ FPS REQUESTANIMATIONFRAME LOOP WITH SUB-STEPPING
        * ========================================================================= */
       let lastTime = performance.now();
       function loop(now) {
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        const frameDt = Math.min(0.05, Math.max(0.0005, (now - lastTime) / 1000));
         lastTime = now;
-        update(dt);
+        const subSteps = Math.max(1, Math.min(4, Math.ceil(frameDt / (1 / 60))));
+        const stepDt = frameDt / subSteps;
+        for (let s = 0; s < subSteps; s++) {
+          update(stepDt);
+        }
         render();
         requestAnimationFrame(loop);
       }
