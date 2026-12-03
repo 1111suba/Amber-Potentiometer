@@ -45,6 +45,18 @@
       transition: background 0.45s ease;
     }
 
+    body.theme-level-2 {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(20, 184, 166, 0.24), transparent 46%),
+        radial-gradient(circle at 82% 78%, rgba(30, 58, 138, 0.34), transparent 52%),
+        linear-gradient(180deg, #050e1f 0%, #0c2240 55%, #071929 100%);
+    }
+
+    body.theme-level-2 .canvas-frame {
+      border-color: rgba(45, 212, 191, 0.52);
+      box-shadow: var(--shadow), 0 0 40px rgba(20, 184, 166, 0.28), inset 0 0 48px rgba(13, 148, 136, 0.16);
+    }
+
     body.theme-level-3 {
       background:
         radial-gradient(circle at 22% 18%, rgba(16, 185, 129, 0.26), transparent 46%),
@@ -621,6 +633,15 @@
         wiperH: 48
       };
 
+      // Level 2 color palette array (deep navy & luminous teal tones)
+      const LEVEL_2_PALETTE = [
+        "#061124", // Deep Navy Void
+        "#0c2240", // Midnight Navy
+        "#134e4a", // Deep Teal
+        "#14b8a6", // Vibrant Teal
+        "#5eead4"  // Seafoam Teal Glow
+      ];
+
       const LEVEL_CONFIGS = {
         1: {
           id: 1,
@@ -1149,6 +1170,7 @@
 
         levelBadgeEl.textContent = cfg.badge;
         goalLineEl.textContent = cfg.goal;
+        document.body.classList.toggle("theme-level-2", levelNum === 2);
         document.body.classList.toggle("theme-level-3", levelNum === 3);
         document.body.classList.toggle("theme-level-4", levelNum === 4);
         document.body.classList.toggle("theme-level-5", levelNum === 5);
@@ -1164,7 +1186,7 @@
         state.targetCenter = 0.5;
         levelBadgeEl.textContent = "G1195 • 5 Levels";
         goalLineEl.textContent = LEVEL_CONFIGS[1].goal;
-        document.body.classList.remove("theme-level-3", "theme-level-4", "theme-level-5");
+        document.body.classList.remove("theme-level-2", "theme-level-3", "theme-level-4", "theme-level-5");
         touchControlsEl.style.display = "none";
 
         const levelButtonsHtml = [1, 2, 3, 4, 5].map((num) => {
@@ -1898,13 +1920,18 @@
       }
 
       function drawBackdrop() {
+        const isNavyTeal = state.level === 2;
         const isVioletEmerald = state.level === 3;
         const isMagmaObsidian = state.level === 4;
         const isZeroG = state.level === 5;
         const magmaPulse = 0.5 + 0.5 * Math.sin(state.bgTime * 2.4);
 
         const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-        if (isVioletEmerald) {
+        if (isNavyTeal) {
+          bgGrad.addColorStop(0, LEVEL_2_PALETTE[0]);
+          bgGrad.addColorStop(0.55, LEVEL_2_PALETTE[1]);
+          bgGrad.addColorStop(1, LEVEL_2_PALETTE[2]);
+        } else if (isVioletEmerald) {
           bgGrad.addColorStop(0, "#15072a");
           bgGrad.addColorStop(0.5, "#280f4c");
           bgGrad.addColorStop(1, "#0d041a");
@@ -1964,7 +1991,11 @@
         for (let i = 0; i < 3; i++) {
           const xBase = 210 + i * 265;
           const beam = ctx.createLinearGradient(xBase - 40, 0, xBase + 70, LOGICAL_H);
-          if (isVioletEmerald) {
+          if (isNavyTeal) {
+            beam.addColorStop(0, i % 2 === 0 ? "rgba(20, 184, 166, 0.14)" : "rgba(94, 234, 212, 0.10)");
+            beam.addColorStop(0.55, "rgba(19, 78, 74, 0.08)");
+            beam.addColorStop(1, "rgba(6, 17, 36, 0)");
+          } else if (isVioletEmerald) {
             beam.addColorStop(0, i % 2 === 0 ? "rgba(52, 211, 153, 0.14)" : "rgba(167, 139, 250, 0.12)");
             beam.addColorStop(0.55, "rgba(16, 185, 129, 0.06)");
             beam.addColorStop(1, "rgba(0, 0, 0, 0)");
@@ -2003,7 +2034,10 @@
           poly.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
           ctx.closePath();
           const cg = ctx.createLinearGradient(0, 130, 0, 380);
-          if (isVioletEmerald) {
+          if (isNavyTeal) {
+            cg.addColorStop(0, LEVEL_2_PALETTE[1]);
+            cg.addColorStop(1, LEVEL_2_PALETTE[2]);
+          } else if (isVioletEmerald) {
             cg.addColorStop(0, "rgba(139, 92, 246, 0.34)");
             cg.addColorStop(1, "rgba(16, 185, 129, 0.24)");
           } else if (isMagmaObsidian) {
@@ -2018,7 +2052,9 @@
           }
           ctx.fillStyle = cg;
           ctx.fill();
-          ctx.strokeStyle = isVioletEmerald
+          ctx.strokeStyle = isNavyTeal
+            ? LEVEL_2_PALETTE[4]
+            : isVioletEmerald
             ? "rgba(52, 211, 153, 0.45)"
             : isMagmaObsidian
               ? `rgba(251, 146, 60, ${0.48 + magmaPulse * 0.28})`
@@ -2032,7 +2068,10 @@
         // Ceiling stalactites (or zero-g emitter pods in Level 5)
         for (const st of stalactites) {
           const g = ctx.createLinearGradient(st.x, 0, st.x, st.h);
-          if (isVioletEmerald) {
+          if (isNavyTeal) {
+            g.addColorStop(0, LEVEL_2_PALETTE[0]);
+            g.addColorStop(1, LEVEL_2_PALETTE[2]);
+          } else if (isVioletEmerald) {
             g.addColorStop(0, "#120624");
             g.addColorStop(1, "#3b1768");
           } else if (isMagmaObsidian) {
@@ -2056,7 +2095,9 @@
 
           ctx.beginPath();
           ctx.arc(st.x, st.h - 2, 3.5, 0, Math.PI * 2);
-          ctx.fillStyle = isVioletEmerald
+          ctx.fillStyle = isNavyTeal
+            ? LEVEL_2_PALETTE[3]
+            : isVioletEmerald
             ? "rgba(52, 211, 153, 0.45)"
             : isMagmaObsidian
               ? `rgba(251, 146, 60, ${0.55 + magmaPulse * 0.35})`
@@ -2068,7 +2109,10 @@
 
         // Cavern floor rim
         const floorGrad = ctx.createLinearGradient(0, 445, 0, LOGICAL_H);
-        if (isVioletEmerald) {
+        if (isNavyTeal) {
+          floorGrad.addColorStop(0, LEVEL_2_PALETTE[1]);
+          floorGrad.addColorStop(1, LEVEL_2_PALETTE[0]);
+        } else if (isVioletEmerald) {
           floorGrad.addColorStop(0, "rgba(44, 18, 82, 0.78)");
           floorGrad.addColorStop(1, "#070312");
         } else if (isMagmaObsidian) {
@@ -2204,7 +2248,11 @@
           } else {
             ctx.beginPath();
             ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-            if (isVioletEmerald) {
+            if (isNavyTeal) {
+              ctx.fillStyle = i % 2 === 0
+                ? LEVEL_2_PALETTE[4]
+                : LEVEL_2_PALETTE[3];
+            } else if (isVioletEmerald) {
               ctx.fillStyle = i % 2 === 0
                 ? `rgba(110, 231, 183, ${m.alpha})`
                 : `rgba(196, 181, 253, ${m.alpha})`;
