@@ -758,9 +758,9 @@
         5: {
           id: 5,
           shortName: "Zero-G Finale",
-          badge: "Level 5/5 • Zero-G Finale (0.72G)",
-          goal: "🪐 Zero-G Finale: dodge 🟠 drips, catch ⏱️ +6s drops & track surges!",
-          gravity: 0.72,
+          badge: "Level 5/5 • Zero-G Finale (0.25G)",
+          goal: "🪐 Zero-G Finale: dodge max-speed 🟠 drips, catch ⏱️ +6s drops & track surges!",
+          gravity: 0.25,
           holdRequired: 7.5,
           holdDecay: 0.14,
           bandHalfWidth: 0.058,
@@ -774,9 +774,9 @@
           maxDrips: 3,
           dripInterval: 1.24,
           dripSwell: 0.54,
-          dripStartSpeed: 290,
-          dripAccel: 620,
-          dripMaxSpeed: 650,
+          dripStartSpeed: 560,
+          dripAccel: 1200,
+          dripMaxSpeed: 980,
           hasSurges: true,
           surgePeriod: 6.8,
           hasBonusDrops: true,
@@ -1687,7 +1687,8 @@
             } else if (d.state === "falling") {
               const prevY = d.y;
               const gravScale = state.gravity;
-              d.vy = Math.min(cfg.dripMaxSpeed * Math.max(0.6, gravScale), d.vy + (cfg.dripAccel || 380) * gravScale * dt);
+              const maxDripV = state.level === 5 ? cfg.dripMaxSpeed : cfg.dripMaxSpeed * Math.max(0.6, gravScale);
+              d.vy = Math.min(maxDripV, d.vy + (cfg.dripAccel || 380) * Math.max(0.45, gravScale) * dt);
               d.y += d.vy * dt;
 
               // Swept collision matches the rounded droplet bulb center (d.y + 2) with zero tunneling
