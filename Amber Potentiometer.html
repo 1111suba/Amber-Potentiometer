@@ -683,6 +683,9 @@
           dripMaxSpeed: 620,
           hasSurges: true,
           surgePeriod: 8.2,
+          hasBonusDrops: true,
+          bonusInterval: 6.2,
+          bonusTimeGain: 5.0,
           timeLimit: 48.0,
           fact: "Electrical resonance happens when coupled oscillators sync up, sending a sudden surge of energy across the circuit! 💡"
         },
@@ -690,7 +693,7 @@
           id: 5,
           shortName: "Resin Finale",
           badge: "Level 5/5 • Hardening Resin Finale",
-          goal: "🏆 Finale: master rapid gear drift, resonance surges & heavy 🟠 drips!",
+          goal: "🏆 Finale: dodge 🟠 drips, catch emerald ⏱️ +time drops & track surges!",
           holdRequired: 7.5,
           holdDecay: 0.14,
           bandHalfWidth: 0.058,
@@ -709,6 +712,9 @@
           dripMaxSpeed: 650,
           hasSurges: true,
           surgePeriod: 6.8,
+          hasBonusDrops: true,
+          bonusInterval: 5.6,
+          bonusTimeGain: 6.0,
           timeLimit: 50.0,
           fact: "Precision potentiometers in audio synths and robotics rely on clean wiper contact to keep voltage steady under load. 💡"
         }
@@ -812,6 +818,10 @@
           thaw() {
             playTone(360, 620, 0.16, "triangle", 0.065);
           },
+          bonusCatch() {
+            playTone(659.25, 880, 0.1, "sine", 0.075, 0);
+            playTone(880, 1174.66, 0.16, "triangle", 0.08, 0.07);
+          },
           levelClear() {
             playTone(523.25, 523.25, 0.14, "triangle", 0.09, 0);
             playTone(659.25, 659.25, 0.14, "triangle", 0.09, 0.1);
@@ -863,6 +873,7 @@
         freezeTimer: 0,
         invulnTimer: 0,
         dripSpawnTimer: 1.1,
+        bonusSpawnTimer: 3.5,
 
         // Tutorial hand hint (first 3 seconds on Level 1, disappears after first move)
         hintActive: true,
@@ -881,6 +892,7 @@
 
         // Entities
         drips: [],
+        bonusDrops: [],
         particles: [],
         popups: [],
         confetti: [],
@@ -1008,12 +1020,14 @@
         state.freezeTimer = 0;
         state.invulnTimer = 0;
         state.dripSpawnTimer = 1.05;
+        state.bonusSpawnTimer = 3.2;
         state.hintActive = levelNum === 1;
         state.hintTimer = 0;
         state.hasMoved = false;
         state.shakeTimer = 0;
         state.dangerFlash = 0;
         state.drips = [];
+        state.bonusDrops = [];
         state.particles = [];
         state.popups = [];
         state.confetti = [];
@@ -1497,6 +1511,56 @@
                 spawnParticles(d.x, TRACK.y + 16, 9, "#f59e0b", 95, 190, 3.5);
                 state.drips.splice(i, 1);
               }
+            }
+          }
+        }
+
+        // Special Bonus Time Drops (Levels 4–5)
+        if (cfg.hasBonusDrops) {
+          state.bonusSpawnTimer -= dt;
+          if (state.bonusSpawnTimer <= 0 && state.bonusDrops.length < 2) {
+            const normX = 0.08 + Math.random() * 0.84;
+            const candX = TRACK.x + normX * TRACK.w;
+            const overlapsHazard = state.drips.some((d) => Math.abs(d.x - candX) < 72);
+            if (!overlapsHazard) {
+              state.bonusDrops.push({
+                x: candX,
+                y: 52,
+                vy: 140,
+                radius: 15,
+                gain: cfg.bonusTimeGain,
+                phase: Math.random() * Math.PI * 2
+              });
+              state.bonusSpawnTimer = cfg.bonusInterval + Math.random() * 1.6;
+            } else {
+              state.bonusSpawnTimer = 0.6;
+            }
+          }
+
+          const wx = TRACK.x + state.wiperPos * TRACK.w;
+          const wiperRectX = wx - TRACK.wiperW * 0.5;
+          const wiperRectY = TRACK.y - TRACK.wiperH * 0.5;
+
+          for (let i = state.bonusDrops.length - 1; i >= 0; i--) {
+            const b = state.bonusDrops[i];
+            b.vy = Math.min(215, b.vy + 75 * dt);
+            b.y += b.vy * dt;
+
+            if (circleIntersectsRect(b.x, b.y, b.radius + 4, wiperRectX, wiperRectY, TRACK.wiperW, TRACK.wiperH)) {
+              state.timeLeft += b.gain;
+              state.runScore += 150;
+              if (state.runScore > state.bestScore) state.bestScore = state.runScore;
+              Sound.bonusCatch();
+              spawnParticles(b.x, b.y, 18, "#4ade80", 150, 80, 4.5);
+              spawnParticles(b.x, b.y, 10, "#fde68a", 120, 60, 3.5);
+              spawnPopup(wx, TRACK.y - 48, `⏱️ +${b.gain.toFixed(0)}s!`, "#86efac");
+              state.bonusDrops.splice(i, 1);
+              continue;
+            }
+
+            if (b.y >= TRACK.y + 20) {
+              spawnParticles(b.x, TRACK.y + 16, 7, "#4ade80", 70, 140, 3);
+              state.bonusDrops.splice(i, 1);
             }
           }
         }
@@ -2102,6 +2166,46 @@
         }
       }
 
+      function drawBonusDrops() {
+        for (const b of state.bonusDrops) {
+          const pulse = 1 + 0.1 * Math.sin(state.bgTime * 8 + b.phase);
+          ctx.save();
+
+          // Soft emerald-gold guide beam
+          const beamGrad = ctx.createLinearGradient(b.x, b.y, b.x, TRACK.y);
+          beamGrad.addColorStop(0, "rgba(74, 222, 128, 0.24)");
+          beamGrad.addColorStop(1, "rgba(74, 222, 128, 0)");
+          ctx.fillStyle = beamGrad;
+          ctx.fillRect(b.x - 9, b.y, 18, Math.max(0, TRACK.y - b.y));
+
+          ctx.translate(b.x, b.y);
+          ctx.scale(pulse, pulse);
+          ctx.shadowColor = "#4ade80";
+          ctx.shadowBlur = 16;
+
+          // Luminous emerald-gold orb
+          const orbGrad = ctx.createRadialGradient(-3, -3, 2, 0, 0, b.radius);
+          orbGrad.addColorStop(0, "#fef9c3");
+          orbGrad.addColorStop(0.5, "#4ade80");
+          orbGrad.addColorStop(1, "#15803d");
+          ctx.beginPath();
+          ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+          ctx.fillStyle = orbGrad;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#dcfce7";
+          ctx.stroke();
+
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+          ctx.fillStyle = "#052e16";
+          ctx.fillText(`+${b.gain}s`, 0, 1);
+
+          ctx.restore();
+        }
+      }
+
       function drawHoldProgressBar() {
         const cfg = LEVEL_CONFIGS[state.level];
         const ratio = clamp(state.holdProgress / cfg.holdRequired, 0, 1);
@@ -2205,6 +2309,10 @@
 
         if (state.mode === "playing" && LEVEL_CONFIGS[state.level].hasResin) {
           drawResinDrips();
+        }
+
+        if (state.mode === "playing" && LEVEL_CONFIGS[state.level].hasBonusDrops) {
+          drawBonusDrops();
         }
 
         drawHoldProgressBar();
