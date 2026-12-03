@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>G1195: Amber Potentiometer</title>
+<style>
+:root{--bg:#1b1208;--fg:#ffe2a8;--ac:#f5a524;--mut:#a47c3c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;color-scheme:dark}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+canvas{width:min(100vw,860px);max-width:100%;touch-action:none;background:#2a1a0a;border-radius:12px}
+.row{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut);padding:0 10px;text-align:center}
+button{background:var(--ac);color:#2a1a0a;border:0;border-radius:8px;padding:8px 16px;font-weight:700;font-size:15px}
+</style></head><body>
+<canvas id="c" width="800" height="480"></canvas>
+<div class="row"><button id="rs">Restart (R)</button><span>Drag / ← → / A D to slide the wiper</span></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),W=800,TX0=100,TX1=700,TY=400;
+let lvl,p,tgt,hold,time,hits,drips,stuck,state,ringA,ringB,keys={},drag=false,spawn;
+const CFG=[{t:40,hold:2,tol:.04},{t:50,hold:3,tol:.04}];
+function start(l){lvl=l;p=.5;hold=0;time=0;hits=0;drips=[];stuck=0;state='play';ringA=0;ringB=0;spawn=0;tgt=.4}
+start(0);
+function setP(cx){const r=c.getBoundingClientRect();const px=(cx-r.left)/r.width*W;p=Math.min(1,Math.max(0,(px-TX0)/(TX1-TX0)))}
+c.addEventListener('pointerdown',e=>{drag=true;if(!stuck)setP(e.clientX)});
+addEventListener('pointermove',e=>{if(drag&&!stuck)setP(e.clientX)});
+addEventListener('pointerup',()=>drag=false);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()=='r')start(0);if(e.key==='Enter'&&state!=='play')next()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+document.getElementById('rs').onclick=()=>start(0);
+c.addEventListener('click',()=>{if(state!=='play')next()});
+function next(){if(state==='won'&&lvl==0)start(1);else start(0)}
+let last=performance.now();
+function step(n){const dt=Math.min(.05,(n-last)/1000);last=n;
+if(state==='play'){time+=dt;const C=CFG[lvl];
+if(!stuck){if(keys.arrowleft||keys.a)p-=.5*dt;if(keys.arrowright||keys.d)p+=.5*dt;p=Math.min(1,Math.max(0,p))}else stuck-=dt;
+if(lvl==1){tgt=.5+.22*Math.sin(time*.6)+.1*Math.sin(time*1.7);
+spawn-=dt;if(spawn<=0){spawn=.55;drips.push({x:TX0+(Math.random()<.5?p:Math.random())*(TX1-TX0),y:60,v:200+Math.random()*120})}
+drips.forEach(d=>{d.y+=d.v*dt;const wx=TX0+p*(TX1-TX0);if(!d.dead&&d.y>TY-34&&Math.abs(d.x-wx)<22){d.dead=1;hits++;stuck=1.2;if(hits>=3){state='lost'}}else if(d.y>TY-6)d.dead=1});
+drips=drips.filter(d=>!d.dead||false)}
+ringA+=p*dt*4;ringB-=(1-p)*dt*4;
+if(Math.abs(p-tgt)<C.tol)hold+=dt;else hold=Math.max(0,hold-dt*2);
+if(hold>=C.hold)state='won';else if(time>=C.t)state='lost'}
+draw();requestAnimationFrame(step)}
+function gear(cx,cy,r,a,col){x.save();x.translate(cx,cy);x.rotate(a);x.fillStyle=col;x.beginPath();for(let i=0;i<16;i++){const t=i/16*Math.PI*2,rr=i%2?r:r+9;x.lineTo(Math.cos(t)*rr,Math.sin(t)*rr)}x.closePath();x.fill();x.fillStyle='#2a1a0a';x.beginPath();x.arc(0,0,r*.45,0,7);x.fill();x.fillStyle=col;x.fillRect(-3,-r*.45,6,r*.45);x.restore()}
+function draw(){const C=CFG[lvl];x.clearRect(0,0,W,480);if(lvl==0){x.fillStyle='#1e1f22';x.fillRect(0,0,W,480)}
+x.fillStyle='#e0951f';x.font='bold 18px system-ui';x.fillText('Level '+(lvl+1)+' — '+(lvl?'Dripping Finale':'Amber Caverns'),20,28);
+x.font='14px system-ui';x.fillStyle='#ffe2a8';x.fillText('Time '+Math.max(0,C.t-time).toFixed(0)+'s',W-100,28);
+x.fillText('Hits '+hits+'/3',W-100,48);
+const VA=5*p,VB=5*(1-p);
+gear(220,160,46,ringA,'#f5a524');gear(310,160,34,-ringA*1.35,'#c27a12');gear(490,160,34,ringB*1.35,'#c27a12');gear(580,160,46,ringB,'#f5a524');
+x.fillStyle='#ffe2a8';x.textAlign='center';x.fillText('Motor A '+VA.toFixed(2)+'V',220,235);x.fillText('Motor B '+VB.toFixed(2)+'V',580,235);
+x.fillStyle='#4a3010';x.fillRect(120,248,200,10);x.fillRect(480,248,200,10);x.fillStyle='#f5a524';x.fillRect(120,248,200*p,10);x.fillRect(480,248,200*(1-p),10);
+x.fillText('Hold in the green band: '+Math.min(C.hold,hold).toFixed(1)+' / '+C.hold+'s',W/2,300);
+x.fillStyle='#4a3010';x.fillRect(250,310,300,8);x.fillStyle='#6fd38a';x.fillRect(250,310,300*Math.min(1,hold/C.hold),8);x.textAlign='left';
+x.fillStyle='#7a4a12';x.beginPath();x.roundRect(TX0-20,TY-12,TX1-TX0+40,34,17);x.fill();
+x.fillStyle='rgba(111,211,138,.55)';x.fillRect(TX0+(tgt-C.tol)*(TX1-TX0),TY-12,2*C.tol*(TX1-TX0),34);
+drips.forEach(d=>{x.fillStyle='#ffb630';x.beginPath();x.arc(d.x,d.y,7,0,7);x.fill()});
+const wx=TX0+p*(TX1-TX0);x.fillStyle=stuck>0?'#b8651b':'#fff1c8';x.fillRect(wx-9,TY-30,18,50);x.fillStyle='#f5a524';x.fillRect(wx-3,TY-30,6,50);
+if(stuck>0){x.fillStyle='#ffb630';x.fillText('Resin hardened! wiper stuck',wx-80,TY-40)}
+x.fillStyle='#a47c3c';x.font='12px system-ui';x.fillText(lvl?'Target drifts as gears pass momentum. Dodge the drips!':'Split the voltage to land the wiper in the band.',20,462);
+if(state!=='play'){x.fillStyle='rgba(20,10,0,.8)';x.fillRect(0,0,W,480);x.textAlign='center';x.fillStyle='#ffe2a8';x.font='bold 36px system-ui';
+x.fillText(state==='won'?(lvl?'You win!':'Level 1 clear!'):'Resin hardened — you lose',W/2,220);x.font='18px system-ui';
+x.fillText(state==='won'&&lvl==0?'Tap / Enter for Level 2':'Tap / Enter to restart',W/2,260);x.textAlign='left'}}
+requestAnimationFrame(step);
+</script></body></html>
