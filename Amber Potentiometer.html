@@ -588,12 +588,12 @@
           id: 1,
           shortName: "Amber Caverns",
           badge: "Level 1/5 • Amber Caverns",
-          goal: "⚡ Split the power evenly — keep the wiper in the green zone",
-          holdRequired: 3.5,
-          holdDecay: 0.28,
-          bandHalfWidth: 0.084,
-          startPos: 0.16,
-          targetStart: 0.50,
+          goal: "⚡ Split the voltage (2.00V / 3.00V) — hold in the green band for 2.0s!",
+          holdRequired: 2.0,
+          holdDecay: 1.5,
+          bandHalfWidth: 0.046,
+          startPos: 0.50,
+          targetStart: 0.40,
           driftAmpA: 0,
           driftAmpB: 0,
           driftSpeedA: 0,
@@ -605,7 +605,7 @@
           dripMaxSpeed: 320,
           hasSurges: false,
           surgePeriod: 99,
-          timeLimit: 0,
+          timeLimit: 40.0,
           fact: "A potentiometer is a voltage divider: moving the wiper changes how the 5V supply is shared. 💡"
         },
         2: {
@@ -1801,6 +1801,10 @@
         drawPuzzleRing(ringAX, y, 56, state.angleRingA, va / 5, "A");
         drawPuzzleRing(ringBX, y, 56, state.angleRingB, vb / 5, "B");
 
+        // Counter-rotating coupled idler pinions meshed between Ring A, Differential, and Ring B
+        drawGear(422, y, 22, 16, 10, -state.angleRingA * 1.35, "#b45309", "#fde68a", 4);
+        drawGear(538, y, 22, 16, 10, -state.angleRingB * 1.35, "#b45309", "#fde68a", 4);
+
         drawGear(
           diffX,
           y,
@@ -2127,8 +2131,8 @@
         ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
         ctx.fillStyle = state.inBand ? "#86efac" : "#fde68a";
         const label = state.inBand
-          ? `✨ Charging Stability — Hold Steady! (${Math.round(ratio * 100)}%)`
-          : `Level ${state.level}/5 • Hold in Green Zone (${Math.round(ratio * 100)}%)`;
+          ? `✨ Charging Stability: ${state.holdProgress.toFixed(1)}s / ${cfg.holdRequired.toFixed(1)}s (${Math.round(ratio * 100)}%)`
+          : `Level ${state.level}/5 • Hold in green band: ${state.holdProgress.toFixed(1)}s / ${cfg.holdRequired.toFixed(1)}s`;
         ctx.fillText(label, LOGICAL_W / 2, barY - 8);
 
         ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
