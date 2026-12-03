@@ -626,7 +626,7 @@
           id: 1,
           shortName: "Amber Caverns",
           badge: "Level 1/5 • Amber Caverns",
-          goal: "⚡ Gently track the green band as it drifts back and forth for 2.0s!",
+          goal: "⚡ Track the gentle green band for 2.0s — watch out for occasional 🟠 drips!",
           holdRequired: 2.0,
           holdDecay: 0.9,
           bandHalfWidth: 0.048,
@@ -639,11 +639,14 @@
           driftAmpB: 0.02,
           driftSpeedA: 0.45,
           driftSpeedB: 0.28,
-          hasResin: false,
-          maxDrips: 0,
-          dripInterval: 99,
-          dripSwell: 0.9,
-          dripMaxSpeed: 320,
+          hasResin: true,
+          maxDrips: 1,
+          initialDripDelay: 2.4,
+          dripInterval: 3.8,
+          dripSwell: 0.95,
+          dripStartSpeed: 120,
+          dripAccel: 220,
+          dripMaxSpeed: 260,
           hasSurges: false,
           surgePeriod: 99,
           timeLimit: 40.0,
@@ -1130,7 +1133,7 @@
         state.lives = 3;
         state.freezeTimer = 0;
         state.invulnTimer = 0;
-        state.dripSpawnTimer = 1.05;
+        state.dripSpawnTimer = cfg.initialDripDelay !== undefined ? cfg.initialDripDelay : 1.05;
         state.bonusSpawnTimer = 3.2;
         state.hintActive = levelNum === 1;
         state.hintTimer = 0;
