@@ -1185,12 +1185,21 @@
         });
       }
 
-      function showLevelClear(completedLevel) {
-        const cfg = LEVEL_CONFIGS[completedLevel];
+      const LEVEL_COMPLETE_COPY = {
+        1: { title: "Amber Caverns Cleared! ⚡", subtitle: "Voltage balanced across the gentle drift!" },
+        2: { title: "Gear Drift Mastered! ⚙️", subtitle: "You tracked the narrower band and dodged fast drips!" },
+        3: { title: "Resin Seepage Survived! 🟠", subtitle: "Steady focus through 15.8s of violet cavern drips!" },
+        4: { title: "Resonance Surges Tamed! ⚡", subtitle: "You rode the magma surges and caught bonus time!" },
+        5: { title: "Zero-G Finale Cleared! 🪐", subtitle: "All five caverns synchronized under zero gravity!" }
+      };
+
+      function ShowLevelCompletePopup(level) {
+        const cfg = LEVEL_CONFIGS[level];
+        const copy = LEVEL_COMPLETE_COPY[level] || { title: `${cfg.shortName} Cleared! ✨`, subtitle: "" };
         state.mode = "level_clear";
         Sound.levelClear();
 
-        const basePts = 400 + completedLevel * 150;
+        const basePts = 400 + level * 150;
         const timePts = cfg.timeLimit > 0
           ? Math.round(state.timeLeft * 20)
           : Math.max(0, Math.round(320 - state.elapsed * 15));
@@ -1201,52 +1210,82 @@
         if (state.runScore > state.bestScore) {
           state.bestScore = state.runScore;
         }
+
+        // Per-level star rating (1 to 3 stars)
+        let levelStars = 1;
+        if (cfg.hasResin) {
+          if (state.lives === 3 && state.timeLeft >= 10) levelStars = 3;
+          else if (state.lives >= 2 && state.timeLeft >= 4) levelStars = 2;
+        } else {
+          if (state.timeLeft >= 20) levelStars = 3;
+          else if (state.timeLeft >= 10) levelStars = 2;
+        }
+        state.stars = levelStars;
+        const starStr = "⭐".repeat(levelStars) + "☆".repeat(3 - levelStars);
+
+        if (level === TOTAL_LEVELS) {
+          spawnConfetti();
+        }
+
         touchControlsEl.style.display = "none";
         updateHud();
 
-        const nextCfg = LEVEL_CONFIGS[completedLevel + 1];
+        const isFinal = level >= TOTAL_LEVELS;
+        const nextCfg = !isFinal ? LEVEL_CONFIGS[level + 1] : null;
         const statsHtml = cfg.hasResin
           ? `<div class="stat-chip">❤️ Lives: ${state.lives}/3</div>
              <div class="stat-chip">⏱️ Left: ${state.timeLeft.toFixed(1)}s</div>
+             <div class="stat-chip">✨ +${levelPts} pts</div>
              <div class="stat-chip">🏆 Total: ${state.runScore}</div>`
           : `<div class="stat-chip">⏱️ ${cfg.timeLimit > 0 ? `Left: ${state.timeLeft.toFixed(1)}s` : `Time: ${state.elapsed.toFixed(1)}s`}</div>
              <div class="stat-chip">✨ +${levelPts} pts</div>
              <div class="stat-chip">🏆 Total: ${state.runScore}</div>`;
 
+        const primaryBtnHtml = isFinal
+          ? `<button class="btn-primary" id="btnNextLevel" type="button">Claim Grand Trophy 🏆</button>`
+          : `<button class="btn-primary" id="btnNextLevel" type="button">Level ${level + 1}: ${nextCfg.shortName} ➡️</button>`;
+
         overlayCardEl.innerHTML = `
-          <div class="title-badge">Level ${completedLevel} of ${TOTAL_LEVELS} Cleared ✨</div>
-          <h1>${cfg.shortName} Synced! ⚡</h1>
+          <div class="title-badge">Level ${level} of ${TOTAL_LEVELS} Complete ✨</div>
+          <h1>${copy.title}</h1>
+          <p class="subtitle">${copy.subtitle}</p>
+          <div class="stars-display" aria-label="${levelStars} out of 3 stars">${starStr}</div>
           <div class="stats-row">${statsHtml}</div>
           <div class="fact-card">${cfg.fact}</div>
           <div class="btn-row">
-            <button class="btn-primary" id="btnNextLevel" type="button">Level ${completedLevel + 1}: ${nextCfg.shortName} ➡️</button>
-            <button class="btn-secondary" id="btnReplayLvl" type="button">Replay 🔁</button>
+            ${primaryBtnHtml}
+            <button class="btn-secondary" id="btnReplayLvl" type="button">Replay Level ${level} 🔁</button>
           </div>
         `;
         screenOverlayEl.classList.remove("hidden");
 
         document.getElementById("btnNextLevel").addEventListener("click", () => {
           Sound.click();
-          startLevel(completedLevel + 1, true);
+          if (isFinal) {
+            showWinScreen(true);
+          } else {
+            startLevel(level + 1, true);
+          }
         });
         document.getElementById("btnReplayLvl").addEventListener("click", () => {
           Sound.click();
-          startLevel(completedLevel, false);
+          startLevel(level, false);
         });
       }
 
-      function showWinScreen() {
+      function showWinScreen(fromLevelPopup = false) {
         const cfg = LEVEL_CONFIGS[TOTAL_LEVELS];
         state.mode = "win";
-        Sound.levelClear();
-        spawnConfetti();
-
-        const livesBonus = state.lives * 300;
-        const timeBonus = Math.round(state.timeLeft * 25);
-        const finalePts = 1000 + livesBonus + timeBonus;
-        state.runScore += finalePts;
-        if (state.runScore > state.bestScore) {
-          state.bestScore = state.runScore;
+        if (!fromLevelPopup) {
+          Sound.levelClear();
+          spawnConfetti();
+          const livesBonus = state.lives * 300;
+          const timeBonus = Math.round(state.timeLeft * 25);
+          const finalePts = 1000 + livesBonus + timeBonus;
+          state.runScore += finalePts;
+          if (state.runScore > state.bestScore) {
+            state.bestScore = state.runScore;
+          }
         }
 
         // Star rating based on remaining time and lives
@@ -1422,7 +1461,7 @@
           }
         }
 
-        if (state.mode === "win") {
+        if (state.mode === "win" || (state.mode === "level_clear" && state.confetti.length > 0)) {
           for (const c of state.confetti) {
             c.x += c.vx * dt;
             c.y += c.vy * dt;
@@ -1568,13 +1607,9 @@
           state.holdProgress = Math.max(0, state.holdProgress - cfg.holdDecay * dt);
         }
 
-        // Level Win Check
+        // Level Win Check (triggers popup for all levels 1 through 5)
         if (state.holdProgress >= cfg.holdRequired) {
-          if (state.level < TOTAL_LEVELS) {
-            showLevelClear(state.level);
-          } else {
-            showWinScreen();
-          }
+          ShowLevelCompletePopup(state.level);
           return;
         }
 
@@ -2685,7 +2720,7 @@
           ctx.restore();
         }
 
-        if (state.mode === "win") {
+        if (state.mode === "win" || (state.mode === "level_clear" && state.confetti.length > 0)) {
           for (const c of state.confetti) {
             ctx.save();
             ctx.translate(c.x, c.y);
@@ -2809,7 +2844,11 @@
           } else if (state.mode === "level_clear") {
             e.preventDefault();
             Sound.click();
-            startLevel(state.level + 1, true);
+            if (state.level < TOTAL_LEVELS) {
+              startLevel(state.level + 1, true);
+            } else {
+              showWinScreen(true);
+            }
           } else if (state.mode === "win") {
             e.preventDefault();
             Sound.click();
